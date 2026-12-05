@@ -1,6 +1,6 @@
 import { isServer } from '@dcl/sdk/network'
 import { isServer as askRuntime } from '~system/EngineApi'
-import { Board, PREFIX } from './board'
+import { PREFIX } from './board'
 import { installClock } from './clock'
 import { runClient } from './client'
 import { runServer } from './server'
@@ -13,8 +13,6 @@ import { runServer } from './server'
 // Every verdict is also logged once, on the side that reached it, as
 //   [mp-matrix] <side> <PASS|FAIL|N/A> <section>/<row> [<guard>] - <detail>
 
-export let board: Board | undefined
-
 export async function main() {
   installClock()
   // The SDK resolves the role with this same call; asking again here just waits for the answer.
@@ -23,5 +21,6 @@ export async function main() {
     () => isServer()
   )
   console.log(`${PREFIX} running as the ${server ? 'authoritative server' : 'client'}`)
-  board = server ? runServer() : runClient()
+  if (server) runServer()
+  else runClient()
 }

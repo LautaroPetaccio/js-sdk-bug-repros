@@ -3,7 +3,17 @@ import { Vector3 } from '@dcl/sdk/math'
 import { onEnterScene, onLeaveScene } from '@dcl/sdk/players'
 import { Board } from '../board'
 import { onTick } from '../clock'
-import { Departure, Departures, HELLO_SECONDS, Roster, RosterEntry, room, shortAddress, SYNC_ID, WALK_METRES } from '../protocol'
+import {
+  Departure,
+  Departures,
+  HELLO_SECONDS,
+  Roster,
+  RosterEntry,
+  room,
+  shortAddress,
+  SYNC_ID,
+  WALK_METRES
+} from '../protocol'
 import { syncWhenReady } from './publish'
 
 // Row 5, server half. What the server engine knows about players is read from its own
@@ -78,7 +88,10 @@ export function startPlayerChecks(board: Board, startedAt: number, store: Depart
     departures = [...stored.filter((d) => !known.has(`${d.address}:${d.at}`)), ...departures].slice(-MAX_DEPARTURES)
     publishDepartures()
     if (board.isPending('players.leave')) {
-      board.pass('players.leave', `on record from an earlier server run: ${describeDeparture(departures[departures.length - 1])}`)
+      board.pass(
+        'players.leave',
+        `on record from an earlier server run: ${describeDeparture(departures[departures.length - 1])}`
+      )
     }
   })
 
@@ -100,7 +113,10 @@ export function startPlayerChecks(board: Board, startedAt: number, store: Depart
     const player: TrackedPlayer = { address, entity, name: '', joinedAt: Date.now(), travelled: 0, moves: [] }
     present.set(address, player)
     const after = ((Date.now() - startedAt) / 1000).toFixed(0)
-    board.pass('players.join', `${shortAddress(address)} joined as entity ${entity}, ${after} s after the server started`)
+    board.pass(
+      'players.join',
+      `${shortAddress(address)} joined as entity ${entity}, ${after} s after the server started`
+    )
     for (const listener of events.onJoin) listener(player)
   }
 
@@ -126,7 +142,10 @@ export function startPlayerChecks(board: Board, startedAt: number, store: Depart
     const at = player.position
     const where = at ? `(${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)})` : 'no Transform'
     if (player.travelled >= WALK_METRES && at) {
-      board.pass('players.position', `${shortAddress(player.address)} walked ${player.travelled.toFixed(1)} m, now at ${where}`)
+      board.pass(
+        'players.position',
+        `${shortAddress(player.address)} walked ${player.travelled.toFixed(1)} m, now at ${where}`
+      )
       return
     }
     const heard = hellos.get(player.address)

@@ -85,9 +85,16 @@ export function buildReadout(): Readout {
   // The pad the server's trigger area covers, and the button that starts the memory churn.
   box(Vector3.create(PAD.x, 0.03, PAD.z), Vector3.create(PAD.size, 0.06, PAD.size), Color4.create(0.2, 0.45, 1, 1))
   label(Vector3.create(PAD.x, 2.6, PAD.z), 'step on the pad,\nthen step off')
-  const button = box(Vector3.create(CHURN_BUTTON.x, CHURN_BUTTON.y, CHURN_BUTTON.z), Vector3.create(0.8, 0.8, 0.8), Color4.create(0.9, 0.15, 0.15, 1))
+  const button = box(
+    Vector3.create(CHURN_BUTTON.x, CHURN_BUTTON.y, CHURN_BUTTON.z),
+    Vector3.create(0.8, 0.8, 0.8),
+    Color4.create(0.9, 0.15, 0.15, 1)
+  )
   MeshCollider.setBox(button)
-  label(Vector3.create(CHURN_BUTTON.x, CHURN_BUTTON.y + 1.3, CHURN_BUTTON.z), 'click: 100 MiB memory churn\non the server (load test)')
+  label(
+    Vector3.create(CHURN_BUTTON.x, CHURN_BUTTON.y + 1.3, CHURN_BUTTON.z),
+    'click: 100 MiB memory churn\non the server (load test)'
+  )
 
   const header = text(NORTH, 0, -0.75, 1.1)
   TextShape.getMutable(header).width = COLUMN_WIDTH * 2 + 0.2
@@ -104,7 +111,11 @@ export function buildReadout(): Readout {
     const heading = text(panel, center, 0, 1.2, title)
     TextShape.getMutable(heading).textColor = Color4.White()
     rows.forEach((def, index) => {
-      slots.set(rowKey(def.side, def.id), { entity: text(panel, center, (index + 1.4) * ROW_PITCH, FONT_SIZE), shown: '', status: '' })
+      slots.set(rowKey(def.side, def.id), {
+        entity: text(panel, center, (index + 1.4) * ROW_PITCH, FONT_SIZE),
+        shown: '',
+        status: ''
+      })
     })
   }
   column(NORTH, 0, 'CLIENT (this explorer)', coreClient)

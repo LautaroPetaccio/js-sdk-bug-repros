@@ -114,7 +114,12 @@ export const Messages = {
   blobRequest: Schemas.Map({ id: Schemas.Int, size: Schemas.Int }),
   blobData: Schemas.Map({ id: Schemas.Int, bytes: Schemas.Array(Schemas.Byte) }),
   burstUp: Schemas.Map({ run: Schemas.Int, index: Schemas.Int, total: Schemas.Int }),
-  burstUpReport: Schemas.Map({ run: Schemas.Int, received: Schemas.Int, inOrder: Schemas.Boolean, detail: Schemas.String }),
+  burstUpReport: Schemas.Map({
+    run: Schemas.Int,
+    received: Schemas.Int,
+    inOrder: Schemas.Boolean,
+    detail: Schemas.String
+  }),
   burstDownRequest: Schemas.Map({ run: Schemas.Int, total: Schemas.Int }),
   burstDown: Schemas.Map({ run: Schemas.Int, index: Schemas.Int, total: Schemas.Int }),
   // client -> server: "I just wrote to the Guarded value"

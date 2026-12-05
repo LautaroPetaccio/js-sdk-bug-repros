@@ -58,7 +58,11 @@ export function startStatus(board: Board, startedAt: number, facts: StatusFacts)
   MeshRenderer.setBox(mover)
   Material.setPbrMaterial(mover, { albedoColor: Color4.create(0.95, 0.6, 0.1, 1) })
   Mover.create(mover, { step: 0 })
-  syncWhenReady(mover, [Transform.componentId, MeshRenderer.componentId, Material.componentId, Mover.componentId], SYNC_ID.mover)
+  syncWhenReady(
+    mover,
+    [Transform.componentId, MeshRenderer.componentId, Material.componentId, Mover.componentId],
+    SYNC_ID.mover
+  )
 
   let sinceHeartbeat = 0
   let sinceMove = 0

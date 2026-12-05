@@ -39,7 +39,12 @@ export function startServiceChecks(board: Board, startedAt: number): Services {
   }
 
   const begin = (id: string, what: string) =>
-    board.pending(id, `asking ${what}`, SERVICE_TIMEOUT_SECONDS, `${what} did not answer in ${SERVICE_TIMEOUT_SECONDS} s`)
+    board.pending(
+      id,
+      `asking ${what}`,
+      SERVICE_TIMEOUT_SECONDS,
+      `${what} did not answer in ${SERVICE_TIMEOUT_SECONDS} s`
+    )
 
   begin('service.storage-world', 'the storage service')
   board.run('service.storage-world', async () => {
@@ -60,7 +65,11 @@ export function startServiceChecks(board: Board, startedAt: number): Services {
       steps.deleted !== true && `delete resolved ${JSON.stringify(steps.deleted)}`,
       steps.after !== null && `get after delete returned ${JSON.stringify(steps.after)}`
     ].filter(Boolean)
-    board.verdict('service.storage-world', problems.length === 0, problems.length ? problems.join('; ') : `set, get, delete, get in ${ms} ms`)
+    board.verdict(
+      'service.storage-world',
+      problems.length === 0,
+      problems.length ? problems.join('; ') : `set, get, delete, get in ${ms} ms`
+    )
   })
 
   begin('service.storage-player', 'the storage service')
@@ -81,7 +90,11 @@ export function startServiceChecks(board: Board, startedAt: number): Services {
       steps.deleted !== true && `delete resolved ${JSON.stringify(steps.deleted)}`,
       steps.after !== null && `get after delete returned ${JSON.stringify(steps.after)}`
     ].filter(Boolean)
-    board.verdict('service.storage-player', problems.length === 0, problems.length ? problems.join('; ') : `set, get, delete, get in ${ms} ms`)
+    board.verdict(
+      'service.storage-player',
+      problems.length === 0,
+      problems.length ? problems.join('; ') : `set, get, delete, get in ${ms} ms`
+    )
   })
 
   begin('service.env-var', 'the storage service')
@@ -91,7 +104,11 @@ export function startServiceChecks(board: Board, startedAt: number): Services {
     const { value, ms } = await timed(() => module.EnvVar.get(ENV_PROBE))
     // EnvVar.get resolves '' both for a variable that is not set and for a request that failed.
     if (value) board.pass('service.env-var', `${ENV_PROBE} read in ${ms} ms (${value.length} characters)`)
-    else board.na('service.env-var', `${ENV_PROBE} read as empty in ${ms} ms: unset, or the request failed (the API returns '' for both)`)
+    else
+      board.na(
+        'service.env-var',
+        `${ENV_PROBE} read as empty in ${ms} ms: unset, or the request failed (the API returns '' for both)`
+      )
   })
 
   begin('service.fetch', PUBLIC_PROBE_URL)
@@ -110,7 +127,9 @@ export function startServiceChecks(board: Board, startedAt: number): Services {
         // Only the signer's address is shown; the chain itself is a credential.
         const first = Object.entries(headers).find(([name]) => name.toLowerCase() === 'x-identity-auth-chain-0')?.[1]
         try {
-          return first ? `signed by ${shortAddress(String(JSON.parse(first).payload).toLowerCase())}` : 'no auth chain in the headers'
+          return first
+            ? `signed by ${shortAddress(String(JSON.parse(first).payload).toLowerCase())}`
+            : 'no auth chain in the headers'
         } catch {
           return 'an auth chain that does not parse'
         }
@@ -118,7 +137,11 @@ export function startServiceChecks(board: Board, startedAt: number): Services {
       (error) => `getHeaders threw ${errorText(error)}`
     )
     const { value: response, ms } = await timed(() => signedFetch(request))
-    board.verdict('service.signed-fetch', response.ok && signer.startsWith('signed by'), `HTTP ${response.status} in ${ms} ms, ${signer}`)
+    board.verdict(
+      'service.signed-fetch',
+      response.ok && signer.startsWith('signed by'),
+      `HTTP ${response.status} in ${ms} ms, ${signer}`
+    )
   })
 
   begin('service.scene-info', 'the runtime')
@@ -135,7 +158,11 @@ export function startServiceChecks(board: Board, startedAt: number): Services {
     }
     sceneId = info.urn
     const ok = info.urn.length > 0 && info.content.length > 0
-    board.verdict('service.scene-info', ok, `id ${info.urn || '(empty)'}, "${title}"${world ? `, world ${world}` : ''}, ${info.content.length} files`)
+    board.verdict(
+      'service.scene-info',
+      ok,
+      `id ${info.urn || '(empty)'}, "${title}"${world ? `, world ${world}` : ''}, ${info.content.length} files`
+    )
   })
 
   begin('service.realm', 'the runtime')
@@ -145,9 +172,21 @@ export function startServiceChecks(board: Board, startedAt: number): Services {
     realm = realmInfo.realmName
     const where = `${realmInfo.realmName || '(unnamed)'} at ${realmInfo.baseUrl}${realmInfo.isPreview ? ' (preview)' : ''}`
     // The realm is only half of it: a server that never joins the scene's room serves nobody.
-    board.pending('service.realm', `${where}; waiting to join the scene room`, ROOM_TIMEOUT_SECONDS, `${where}; the server never joined the scene room`)
-    const joined = await until(() => !!RealmInfo.getOrNull(engine.RootEntity)?.isConnectedSceneRoom, ROOM_TIMEOUT_SECONDS + 3600)
-    if (joined) board.pass('service.realm', `${where}; in the scene room ${((Date.now() - startedAt) / 1000).toFixed(1)} s after starting`)
+    board.pending(
+      'service.realm',
+      `${where}; waiting to join the scene room`,
+      ROOM_TIMEOUT_SECONDS,
+      `${where}; the server never joined the scene room`
+    )
+    const joined = await until(
+      () => !!RealmInfo.getOrNull(engine.RootEntity)?.isConnectedSceneRoom,
+      ROOM_TIMEOUT_SECONDS + 3600
+    )
+    if (joined)
+      board.pass(
+        'service.realm',
+        `${where}; in the scene room ${((Date.now() - startedAt) / 1000).toFixed(1)} s after starting`
+      )
   })
 
   return {
@@ -189,7 +228,12 @@ export function startServerClockCheck(board: Board, players: Players) {
       }
       if (!armed) {
         armed = true
-        board.pending('service.player-latency', `waiting for ${shortAddress(player.address)}`, 15, 'a player is present and getPlayerLatency stayed undefined')
+        board.pending(
+          'service.player-latency',
+          `waiting for ${shortAddress(player.address)}`,
+          15,
+          'a player is present and getPlayerLatency stayed undefined'
+        )
       }
     }
   })

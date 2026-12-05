@@ -63,7 +63,10 @@ export function publishRows(board: Board) {
     if (gaveUp) {
       board.fail('state.publish', `syncEntity kept failing for ${SYNC_RETRY_SECONDS} s: ${lastError}`)
     } else if (pendingSyncs.length === 0 && synced > 0) {
-      board.pass('state.publish', `${synced} entities synced (${board.rows.length} rows, status, roster, probes)`)
+      board.pass(
+        'state.publish',
+        `syncEntity accepted all ${synced} entities queued so far, ${board.rows.length} of them these rows`
+      )
     }
   })
 }

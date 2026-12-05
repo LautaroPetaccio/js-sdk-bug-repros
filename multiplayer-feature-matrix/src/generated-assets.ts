@@ -8,9 +8,9 @@ export const FIDELITY_FILES = [
 export const CANARY_MODEL = {
   src: 'assets/canary.gltf',
   clip: 'slide',
-  /** Where the sliding cube rests, in the model's own frame. */
-  sliderOffsetX: 3,
-  /** How far it travels along +z before coming back. */
-  slideDistance: 2,
+  /** How far above the static cube the sliding cube rests, in the model's own units. */
+  sliderOffsetY: 3,
+  /** How far it swings along z, each way from its rest position. */
+  slideReach: 1,
   slidePeriodSeconds: 2
 } as const

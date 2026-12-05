@@ -20,7 +20,6 @@ export function runClient(): Board {
   const address = () =>
     (PlayerIdentityData.getOrNull(engine.PlayerEntity)?.address ?? myProfile.userId ?? '').toLowerCase()
   const facts = startClientCore(board, address)
-  startClientCanaries(board, facts, readout)
 
   // What this explorer says about the scene it is running, for the header.
   let scene = 'reading...'
@@ -36,7 +35,8 @@ export function runClient(): Board {
     () => (scene = '(not readable)')
   )
   void getRealm({}).then(
-    ({ realmInfo }) => (realm = realmInfo ? `${realmInfo.realmName}${realmInfo.isPreview ? ' (preview)' : ''}` : '(none)'),
+    ({ realmInfo }) =>
+      (realm = realmInfo ? `${realmInfo.realmName}${realmInfo.isPreview ? ' (preview)' : ''}` : '(none)'),
     () => (realm = '(not readable)')
   )
 
@@ -44,6 +44,7 @@ export function runClient(): Board {
   // so a client console alone shows both halves.
   const serverDefs = ROWS.filter((row) => row.side === 'server')
   const serverRows = new Map<string, { status: Status; detail: string }>()
+  startClientCanaries(board, (id) => serverRows.get(id), readout)
 
   const dumps = [...BOARD_DUMP_SECONDS]
   let sinceRender = 1
@@ -73,7 +74,9 @@ export function runClient(): Board {
           ? `, ${status.tickHz.toFixed(1)} ticks/s (gap ${status.maxGapMs} ms, worst ${status.worstGapMs} ms), sees ${status.players} player(s), now: ${status.activity}`
           : ', no synced status')
       : 'server: nothing heard from it yet'
-    const comms = RealmInfo.getOrNull(engine.RootEntity)?.isConnectedSceneRoom ? 'in the scene room' : 'not in the scene room'
+    const comms = RealmInfo.getOrNull(engine.RootEntity)?.isConnectedSceneRoom
+      ? 'in the scene room'
+      : 'not in the scene room'
     readout.setHeader([
       `multiplayer feature matrix - rendered by the client ${shortAddress(address()) || '(address unknown)'}, ${comms}, ${Math.round(sceneSeconds())} s in`,
       `scene ${scene} | realm ${realm}${status?.sceneId ? ` | the server says: scene ${status.sceneId}, realm ${status.realm || '?'}` : ''}`,
@@ -83,17 +86,24 @@ export function runClient(): Board {
     const shown: ShownRow[] = board.rows.map(shownFromBoard)
     for (const def of serverDefs) {
       const row = serverRows.get(def.id)
-      shown.push(row ? { def, status: row.status, detail: row.detail } : { def, status: 'WAITING', detail: 'no report from the server yet' })
+      shown.push(
+        row
+          ? { def, status: row.status, detail: row.detail }
+          : { def, status: 'WAITING', detail: 'no report from the server yet' }
+      )
     }
     readout.show(shown)
 
     if (dumps.length > 0 && sceneSeconds() >= dumps[0]) {
       const reason = `${dumps.shift()} s after start`
       board.dump(reason)
-      console.log(`${PREFIX} server board as this client has it (${reason}): ${serverRows.size} of ${serverDefs.length} rows reported`)
+      console.log(
+        `${PREFIX} server board as this client has it (${reason}): ${serverRows.size} of ${serverDefs.length} rows reported`
+      )
       for (const def of serverDefs) {
         const row = serverRows.get(def.id)
-        if (row) console.log(formatRow({ ...def, status: row.status, detail: row.detail }, 'server (seen by client) board'))
+        if (row)
+          console.log(formatRow({ ...def, status: row.status, detail: row.detail }, 'server (seen by client) board'))
       }
     }
   })

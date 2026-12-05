@@ -1,4 +1,4 @@
-import { ROWS, RowDef, Side, rowsFor } from './catalog'
+import { RowDef, Side, rowsFor } from './catalog'
 import { errorText, onTick, sceneSeconds } from './clock'
 
 export const PREFIX = '[mp-matrix]'
@@ -34,7 +34,12 @@ export class Board {
   private readonly listeners: Array<(row: Row) => void> = []
 
   constructor(readonly side: Side) {
-    this.rows = rowsFor(side).map((def) => ({ ...def, status: 'PENDING' as Status, detail: 'not started', revision: 0 }))
+    this.rows = rowsFor(side).map((def) => ({
+      ...def,
+      status: 'PENDING' as Status,
+      detail: 'not started',
+      revision: 0
+    }))
     for (const row of this.rows) this.byId.set(row.id, row)
     onTick(() => this.expire())
   }
@@ -136,5 +141,3 @@ export class Board {
     for (const row of this.rows) console.log(formatRow(row, `${this.side} board`))
   }
 }
-
-export const allRowCount = ROWS.length

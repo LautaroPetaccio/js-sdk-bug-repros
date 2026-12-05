@@ -37,7 +37,15 @@ export function startMessageChecks(board: Board, startedAt: number, onAnyMessage
   })
 
   // A burst is judged when its last message arrives, or two seconds after its first one.
-  type Burst = { from: string; run: number; total: number; received: number; expected: number; firstBad: number; deadline: number }
+  type Burst = {
+    from: string
+    run: number
+    total: number
+    received: number
+    expected: number
+    firstBad: number
+    deadline: number
+  }
   const bursts = new Map<string, Burst>()
   const report = (burst: Burst) => {
     bursts.delete(`${burst.from}:${burst.run}`)
@@ -55,7 +63,15 @@ export function startMessageChecks(board: Board, startedAt: number, onAnyMessage
     const key = `${from}:${data.run}`
     let burst = bursts.get(key)
     if (!burst) {
-      burst = { from, run: data.run, total: data.total, received: 0, expected: 0, firstBad: -1, deadline: sceneSeconds() + 2 }
+      burst = {
+        from,
+        run: data.run,
+        total: data.total,
+        received: 0,
+        expected: 0,
+        firstBad: -1,
+        deadline: sceneSeconds() + 2
+      }
       bursts.set(key, burst)
     }
     if (data.index !== burst.expected && burst.firstBad === -1) burst.firstBad = data.index
@@ -70,7 +86,8 @@ export function startMessageChecks(board: Board, startedAt: number, onAnyMessage
   room.onMessage('burstDownRequest', (data, context) => {
     const from = heard(context?.from)
     const total = Math.min(data.total, BURST_SIZE * 4)
-    for (let index = 0; index < total; index++) void room.send('burstDown', { run: data.run, index, total }, reply(from))
+    for (let index = 0; index < total; index++)
+      void room.send('burstDown', { run: data.run, index, total }, reply(from))
   })
 
   return { heard }
@@ -117,4 +134,3 @@ export function startAuthorityCheck(board: Board, guarded: Entity, heard: (from:
 
   return { rejectedWrites: () => rejected }
 }
-

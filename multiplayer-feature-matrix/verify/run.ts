@@ -24,6 +24,7 @@ const CLIENT_JOINS_AT_MS = 3_000
 const CLIENT_LEAVES_AT_MS = Number(process.env.CLIENT_SECONDS ?? 150) * 1000
 const DURATION_MS = CLIENT_LEAVES_AT_MS + 15_000
 const LINK_MS = 25
+const CHURN_CLICK_AT_MS = 110_000
 const VERBOSE = !!process.env.VERBOSE
 const PREFIX = '[mp-matrix]'
 
@@ -76,7 +77,8 @@ class Sim {
     // In an authoritative scene the explorer sends every client message to the server, whatever the address.
     const recipients = from.isServer
       ? this.participants.filter(
-          (p) => !p.isServer && p.joined && (!address.length || address.some((a) => a.toLowerCase() === p.id.toLowerCase()))
+          (p) =>
+            !p.isServer && p.joined && (!address.length || address.some((a) => a.toLowerCase() === p.id.toLowerCase()))
         )
       : this.participants.filter((p) => p.isServer)
     for (const to of recipients) to.inbox.push({ at: this.now + LINK_MS, bytes: frame(from.id, bytes) })
@@ -126,13 +128,23 @@ class Participant {
     players: ScriptedPlayer[]
   ) {
     this.host = new ScriptedEngine(players, CONNECT_AT_SECONDS)
-    const say = (sink: string[]) => (...args: unknown[]) => {
-      const line = args.map((arg) => (typeof arg === 'string' ? arg : arg instanceof Error ? String(arg.stack) : safeJson(arg))).join(' ')
-      sink.push(line)
-      if (VERBOSE) console.log(`${isServer ? 'S' : 'C'} ${(sim.now / 1000).toFixed(2)} ${line}`)
-    }
+    const say =
+      (sink: string[]) =>
+      (...args: unknown[]) => {
+        const line = args
+          .map((arg) => (typeof arg === 'string' ? arg : arg instanceof Error ? String(arg.stack) : safeJson(arg)))
+          .join(' ')
+        sink.push(line)
+        if (VERBOSE) console.log(`${isServer ? 'S' : 'C'} ${(sim.now / 1000).toFixed(2)} ${line}`)
+      }
     const context = vm.createContext({
-      console: { log: say(this.lines), info: say(this.lines), debug: say(this.lines), warn: say(this.lines), error: say(this.errors) },
+      console: {
+        log: say(this.lines),
+        info: say(this.lines),
+        debug: say(this.lines),
+        warn: say(this.lines),
+        error: say(this.errors)
+      },
       TextEncoder,
       TextDecoder,
       WebAssembly,
@@ -172,12 +184,24 @@ class Participant {
       },
       '~system/UserIdentity': {
         getUserData: async () => ({
-          data: { userId: isServer ? SERVER_ADDRESS : id, displayName: 'verify', publicKey: id, hasConnectedWeb3: true, version: 1 }
+          data: {
+            userId: isServer ? SERVER_ADDRESS : id,
+            displayName: 'verify',
+            publicKey: id,
+            hasConnectedWeb3: true,
+            version: 1
+          }
         })
       },
       '~system/Runtime': {
         getRealm: async () => ({
-          realmInfo: { baseUrl: 'http://localhost:8000', realmName: 'LocalPreview', networkId: 1, commsAdapter: 'offline', isPreview: true }
+          realmInfo: {
+            baseUrl: 'http://localhost:8000',
+            realmName: 'LocalPreview',
+            networkId: 1,
+            commsAdapter: 'offline',
+            isPreview: true
+          }
         }),
         getSceneInformation: async () => ({
           urn: 'b64-headless-verify',
@@ -197,7 +221,9 @@ class Participant {
           return storageRequest(body.url, body.init?.method ?? 'GET', body.init?.body)
         },
         getHeaders: async () => ({
-          headers: { 'x-identity-auth-chain-0': JSON.stringify({ type: 'SIGNER', payload: SERVER_ADDRESS, signature: '' }) }
+          headers: {
+            'x-identity-auth-chain-0': JSON.stringify({ type: 'SIGNER', payload: SERVER_ADDRESS, signature: '' })
+          }
         })
       }
     }
@@ -206,7 +232,8 @@ class Participant {
       if (!name.startsWith('~system/')) throw new Error(`the scene required ${name}`)
       return new Proxy(known ?? {}, {
         get: (target, key: string) =>
-          target[key] ?? (async () => Promise.reject(new Error(`${name}.${key} is not available in the headless runner`)))
+          target[key] ??
+          (async () => Promise.reject(new Error(`${name}.${key} is not available in the headless runner`)))
       })
     }
     const module = { exports: {} as Participant['exports'] }
@@ -249,7 +276,7 @@ function verdicts(lines: string[], side: string): Map<string, Verdict> {
 }
 
 /** Rows that depend on nothing but the SDK, the two copies of the scene and the room between them. */
-const MUST_PASS: Record<string, string[]> = {
+const WIRING: Record<string, string[]> = {
   client: [
     'core/server.heartbeat',
     'core/server.state-sync',
@@ -264,7 +291,14 @@ const MUST_PASS: Record<string, string[]> = {
     'core/msg.burst-down',
     'core/authority.reverted',
     'core/players.seen',
-    'core/players.position'
+    'core/players.position',
+    'canary/bridge.msg-limit-up',
+    'canary/bridge.msg-limit-down',
+    'canary/bridge.component-payload',
+    'canary/bulk.sync-10',
+    'canary/bulk.sync-500',
+    'canary/bulk.sync-2000',
+    'canary/entities.high-sync'
   ],
   server: [
     'core/state.publish',
@@ -273,7 +307,69 @@ const MUST_PASS: Record<string, string[]> = {
     'core/players.join',
     'core/players.position',
     'core/players.leave',
-    'core/longevity.tick-rate'
+    'core/longevity.tick-rate',
+    'canary/host.wasm-instantiate',
+    'canary/host.wasm-compile',
+    'canary/host.microtasks',
+    'canary/host.timer',
+    'canary/pace.rate',
+    'canary/pace.dt-drift',
+    'canary/pace.timer-1s',
+    'canary/pace.timer-5s',
+    'canary/bulk.write-10',
+    'canary/bulk.write-500',
+    'canary/bulk.write-2000',
+    'canary/entities.high-ids',
+    'canary/player.profile',
+    'canary/player.cadence',
+    'canary/memory.churn'
+  ]
+}
+
+/**
+ * Rows the stand-in engine or the stand-in storage answers. They must pass too: that shows each
+ * row asks its question correctly and accepts a right answer. It says nothing about a real engine.
+ */
+const STAND_IN: Record<string, string[]> = {
+  client: [],
+  server: [
+    'core/physics.trigger-enter',
+    'core/physics.trigger-exit',
+    'core/physics.raycast',
+    'core/physics.collider-moved',
+    'core/service.storage-world',
+    'core/service.storage-player',
+    'core/service.scene-info',
+    'core/service.realm',
+    'canary/pace.engine-info',
+    'canary/bridge.readfile-64k',
+    'canary/bridge.readfile-2m',
+    'canary/bulk.raycast-10',
+    'canary/bulk.raycast-500',
+    'canary/bulk.raycast-2000',
+    'canary/entities.high-raycast',
+    'canary/entities.reuse-clean',
+    'canary/collider.box.scale1',
+    'canary/collider.box.rescale',
+    'canary/collider.box.instances',
+    'canary/collider.box.readd',
+    'canary/collider.box.mask',
+    'canary/collider.model.scale1',
+    'canary/collider.model.rescale',
+    'canary/collider.model.instances',
+    'canary/collider.model.readd',
+    'canary/collider.model.hide-show',
+    'canary/collider.model.mask',
+    'canary/collider.degenerate',
+    'canary/anim.model-loaded',
+    'canary/anim.collider-moves',
+    'canary/tween.move',
+    'canary/tween.texture-move',
+    'canary/tween.write-after-end',
+    'canary/conflict.raycast-reissue',
+    'canary/player.parented',
+    'canary/player.avatar-attach',
+    'canary/media.components'
   ]
 }
 
@@ -288,12 +384,16 @@ async function main() {
   // On the server the player exists from the moment the client joins until it leaves.
   const onServer: ScriptedPlayer = {
     ...avatar(256),
-    position: () => (sim.now >= CLIENT_JOINS_AT_MS && sim.now < CLIENT_LEAVES_AT_MS ? walk((sim.now - CLIENT_JOINS_AT_MS) / 1000) : null)
+    position: () =>
+      sim.now >= CLIENT_JOINS_AT_MS && sim.now < CLIENT_LEAVES_AT_MS
+        ? walk((sim.now - CLIENT_JOINS_AT_MS) / 1000)
+        : null
   }
   const server = new Participant(sim, SERVER_ID, true, [onServer])
   const client = new Participant(sim, CLIENT_ID, false, [avatar(1)])
   sim.participants = [server, client]
   client.next = CLIENT_JOINS_AT_MS
+  let clicked = false
 
   for (;;) {
     const clientActive = client.next < CLIENT_LEAVES_AT_MS
@@ -302,23 +402,35 @@ async function main() {
     sim.now = p.next
     if (p === client) client.joined = true
     else if (!clientActive) client.joined = false
+    // The player clicks the memory-churn button once everything unattended has had its turn.
+    if (p === client && !clicked && sim.now >= CHURN_CLICK_AT_MS) clicked = client.host.click('memory churn')
     await p.update()
+    // An engine drains the scene's promise jobs and runs its host tasks between ticks. Without
+    // this the WebAssembly rows time out, which is the failure they exist to catch.
+    await new Promise((resolve) => setImmediate(resolve))
     p.next += TICK_MS
   }
 
   let failed = 0
+  let asserted = 0
   for (const participant of [client, server]) {
     const side = participant.isServer ? 'server' : 'client'
     const rows = verdicts(participant.lines, side)
     console.log(`\n${side.toUpperCase()} rows, as the ${side} logged them:`)
     const dumped = participant.lines.filter((line) => line.startsWith(`${PREFIX} ${side} board `))
-    const order = dumped.map((line) => line.match(/board \S+\s+(\S+)/)?.[1]).filter((id): id is string => !!id && id.includes('/'))
+    const order = dumped
+      .map((line) => line.match(/board \S+\s+(\S+)/)?.[1])
+      .filter((id): id is string => !!id && id.includes('/'))
     const ids = [...new Set([...order, ...rows.keys()])]
     for (const id of ids) {
       const row = rows.get(id) ?? { status: 'PENDING', detail: 'no verdict by the end of the run' }
-      const must = MUST_PASS[side].includes(id)
-      if (must && row.status !== 'PASS') failed++
-      console.log(`  ${must ? (row.status === 'PASS' ? '+' : 'x') : ' '} ${row.status.padEnd(7)} ${id.padEnd(34)} ${row.detail}`)
+      const kind = WIRING[side].includes(id) ? 'wiring' : STAND_IN[side].includes(id) ? 'stand-in' : 'none'
+      if (kind !== 'none') {
+        asserted++
+        if (row.status !== 'PASS') failed++
+      }
+      const mark = kind === 'none' ? ' ' : row.status !== 'PASS' ? 'x' : kind === 'wiring' ? '+' : '~'
+      console.log(`  ${mark} ${row.status.padEnd(7)} ${id.padEnd(34)} ${row.detail}`)
     }
     const escaped = participant.errors.filter((line) => !line.includes('Failed to fetch environment variable'))
     if (escaped.length) {
@@ -328,21 +440,26 @@ async function main() {
   }
 
   console.log('\nTHE BOARD, as the client drew it:')
-  const texts = client.host.texts().filter((t) => /^(PASS|FAIL|PENDING|N\/A|\.\.\.) /.test(t.text) || t.text.includes('feature matrix'))
+  const texts = client.host
+    .texts()
+    .filter((t) => /^(PASS|FAIL|PENDING|N\/A|\.\.\.) /.test(t.text) || t.text.includes('feature matrix'))
   // North wall first (left to right, top to bottom), then the east wall.
   const wall = (t: { position: Vec3 }) => (t.position.x > 15 ? 1 : 0)
   const column = (t: { position: Vec3 }) => (wall(t) === 0 ? (t.position.x < 8 ? 0 : 1) : t.position.z > 8 ? 0 : 1)
   texts.sort((a, b) => wall(a) - wall(b) || column(a) - column(b) || b.position.y - a.position.y)
   for (const t of texts) console.log(`  ${t.text.replace(/\n/g, '\n  ')}`)
 
-  const mustCount = MUST_PASS.client.length + MUST_PASS.server.length
   console.log(
     `\n${sim.messages} room messages, largest ${sim.largestMessage} bytes; ${(DURATION_MS / 1000).toFixed(0)} simulated seconds.`
   )
   console.log(
+    '  + needs only the SDK, the two copies of the scene and the room   ~ answered by the stand-in engine or storage'
+  )
+  console.log('  unmarked: needs a real platform, a second player, or an API this build lacks; not judged here')
+  console.log(
     failed === 0
-      ? `OK: all ${mustCount} rows marked + pass. Unmarked rows depend on a real engine or platform; see the README.`
-      : `FAILED: ${failed} of the ${mustCount} rows that must pass here did not (marked x).`
+      ? `OK: all ${asserted} marked rows pass.`
+      : `FAILED: ${failed} of the ${asserted} marked rows did not pass (marked x).`
   )
   process.exit(failed === 0 ? 0 : 1)
 }

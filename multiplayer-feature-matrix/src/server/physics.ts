@@ -77,7 +77,11 @@ async function checkRaycast(board: Board) {
     ],
     5
   )
-  board.verdict('physics.raycast', verdict.ok, summarize(verdict, `hit the box at ${expected.toFixed(2)} m, missed beside it`))
+  board.verdict(
+    'physics.raycast',
+    verdict.ok,
+    summarize(verdict, `hit the box at ${expected.toFixed(2)} m, missed beside it`)
+  )
 }
 
 async function checkMovedCollider(board: Board) {
@@ -91,7 +95,10 @@ async function checkMovedCollider(board: Board) {
   for (const x of [6, 11, 4]) {
     Transform.getMutable(box).position.x = x
     const expected = x - 0.5 - RAY_X
-    const verdict = await expectRays([{ name: `box at x=${x}`, spec: laneRay(at, LAYER.core), expect: { distance: expected, entity: box } }], 3)
+    const verdict = await expectRays(
+      [{ name: `box at x=${x}`, spec: laneRay(at, LAYER.core), expect: { distance: expected, entity: box } }],
+      3
+    )
     if (!verdict.ok) {
       board.fail('physics.collider-moved', summarize(verdict, ''))
       return

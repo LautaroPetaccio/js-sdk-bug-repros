@@ -6,9 +6,14 @@ import { Engine, Entity, IEngine, Transport } from '@dcl/ecs'
 import * as components from '@dcl/ecs/dist/components'
 
 export type Vec3 = { x: number; y: number; z: number }
-export type ScriptedPlayer = { entity: Entity; address: string; name: string; position: (seconds: number) => Vec3 | null }
+export type ScriptedPlayer = {
+  entity: Entity
+  address: string
+  name: string
+  position: (seconds: number) => Vec3 | null
+}
 
-const CANARY_MODEL = { src: 'assets/canary.gltf', sliderOffsetX: 3, slideDistance: 2, period: 2 }
+const CANARY_MODEL = { src: 'assets/canary.gltf', sliderOffsetY: 3, slideReach: 1, period: 2 }
 const DEFAULT_MODEL_MASK = 3
 
 type Box = { entity: Entity; min: Vec3; max: Vec3; mask: number }
@@ -54,7 +59,8 @@ export class ScriptedEngine {
       AudioSource: components.AudioSource(e),
       AudioStream: components.AudioStream(e),
       VideoPlayer: components.VideoPlayer(e),
-      PointerEvents: components.PointerEvents(e)
+      PointerEvents: components.PointerEvents(e),
+      PointerEventsResult: components.PointerEventsResult(e)
     }
     this.transport = {
       type: 'scene',
@@ -78,6 +84,30 @@ export class ScriptedEngine {
     this.script(dt)
     await this.engine.update(0)
     return this.outbox.splice(0, this.outbox.length)
+  }
+
+  /** A pointer press on the entity whose hover text contains `hoverText`. */
+  click(hoverText: string): boolean {
+    const { c } = this
+    for (const [entity, events] of this.engine.getEntitiesWith(c.PointerEvents)) {
+      if (!events.pointerEvents.some((event) => event.eventInfo?.hoverText?.includes(hoverText))) continue
+      c.PointerEventsResult.addValue(entity, {
+        button: 0,
+        state: 1,
+        timestamp: 1_000_000 + this.tick,
+        tickNumber: this.tick,
+        hit: {
+          entityId: entity,
+          length: 1,
+          position: undefined,
+          globalOrigin: undefined,
+          direction: undefined,
+          normalHit: undefined
+        }
+      })
+      return true
+    }
+    return false
   }
 
   texts(): Array<{ position: Vec3; text: string }> {
@@ -164,7 +194,11 @@ export class ScriptedEngine {
         y: above.position.y + transform.position.y * above.scale.y,
         z: above.position.z + transform.position.z * above.scale.z
       },
-      scale: { x: above.scale.x * transform.scale.x, y: above.scale.y * transform.scale.y, z: above.scale.z * transform.scale.z }
+      scale: {
+        x: above.scale.x * transform.scale.x,
+        y: above.scale.y * transform.scale.y,
+        z: above.scale.z * transform.scale.z
+      }
     }
   }
 
@@ -195,8 +229,8 @@ export class ScriptedEngine {
       add(
         entity,
         {
-          x: at.position.x + CANARY_MODEL.sliderOffsetX * at.scale.x,
-          y: at.position.y,
+          x: at.position.x,
+          y: at.position.y + CANARY_MODEL.sliderOffsetY * at.scale.y,
           z: at.position.z + slide * at.scale.z
         },
         at.scale,
@@ -209,8 +243,10 @@ export class ScriptedEngine {
   private slideOffset(entity: Entity): number {
     const startedAt = this.animations.get(entity)
     if (startedAt === undefined) return 0
+    // A triangle wave: rest, +reach at a quarter, -reach at three quarters, rest.
     const phase = ((this.seconds - startedAt) % CANARY_MODEL.period) / CANARY_MODEL.period
-    return CANARY_MODEL.slideDistance * (phase < 0.5 ? phase * 2 : 2 - phase * 2)
+    const wave = phase < 0.25 ? phase * 4 : phase < 0.75 ? 2 - phase * 4 : phase * 4 - 4
+    return CANARY_MODEL.slideReach * wave
   }
 
   private loadModels() {

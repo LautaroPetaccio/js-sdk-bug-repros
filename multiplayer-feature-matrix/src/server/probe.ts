@@ -94,8 +94,10 @@ export function describeOutcome(outcome: RayOutcome): string {
 
 function mismatch(expectation: Expectation, outcome: RayOutcome): string | undefined {
   const { expect, name } = expectation
-  if (expect === 'miss') return outcome.kind === 'miss' ? undefined : `${name}: ${describeOutcome(outcome)}, expected a miss`
-  if (outcome.kind !== 'hit') return `${name}: ${describeOutcome(outcome)}, expected a hit at ${expect.distance.toFixed(2)} m`
+  if (expect === 'miss')
+    return outcome.kind === 'miss' ? undefined : `${name}: ${describeOutcome(outcome)}, expected a miss`
+  if (outcome.kind !== 'hit')
+    return `${name}: ${describeOutcome(outcome)}, expected a hit at ${expect.distance.toFixed(2)} m`
   if (Math.abs(outcome.distance - expect.distance) > DISTANCE_TOLERANCE) {
     return `${name}: hit at ${outcome.distance.toFixed(2)} m, expected ${expect.distance.toFixed(2)} m`
   }
@@ -120,7 +122,8 @@ export async function expectRays(expectations: Expectation[], settleSeconds = 2)
     const problems = expectations
       .map((expectation, i) => mismatch(expectation, outcomes[i]))
       .filter((problem): problem is string => problem !== undefined)
-    if (problems.length === 0 || sceneSeconds() >= deadline) return { ok: problems.length === 0, problems, outcomes, attempts }
+    if (problems.length === 0 || sceneSeconds() >= deadline)
+      return { ok: problems.length === 0, problems, outcomes, attempts }
     await seconds(0.25)
   }
 }

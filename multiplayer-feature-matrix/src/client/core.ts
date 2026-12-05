@@ -54,7 +54,8 @@ export function startClientCore(board: Board, address: () => string): ClientFact
     heartbeat = { tick: data.tick, uptimeMs: data.uptimeMs, startedAt: data.startedAt, receivedAt: Date.now() }
   })
 
-  const comms = () => (RealmInfo.getOrNull(engine.RootEntity)?.isConnectedSceneRoom ? 'in the scene room' : 'not in the scene room')
+  const comms = () =>
+    RealmInfo.getOrNull(engine.RootEntity)?.isConnectedSceneRoom ? 'in the scene room' : 'not in the scene room'
 
   // ── 1. Server is running at all ───────────────────────────────────────────
   board.pending('server.heartbeat', 'listening', CONNECT_TIMEOUT_SECONDS)
@@ -92,7 +93,8 @@ export function startClientCore(board: Board, address: () => string): ClientFact
     const heardAt = Math.max(heartbeat?.receivedAt ?? 0, lastSequenceAt)
     if (heardAt > 0) {
       firstHeartbeatAfter ??= sinceStart()
-      const late = Number(firstHeartbeatAfter) > CONNECT_TIMEOUT_SECONDS ? `, over the ${CONNECT_TIMEOUT_SECONDS} s limit` : ''
+      const late =
+        Number(firstHeartbeatAfter) > CONNECT_TIMEOUT_SECONDS ? `, over the ${CONNECT_TIMEOUT_SECONDS} s limit` : ''
       const via = [heartbeat && 'message', lastSequenceAt > 0 && 'synced state'].filter(Boolean).join(' and ')
       const tick = heartbeat?.tick ?? status?.tick ?? 0
       const uptime = Math.round((heartbeat?.uptimeMs ?? status?.uptimeMs ?? 0) / 1000)
@@ -100,7 +102,10 @@ export function startClientCore(board: Board, address: () => string): ClientFact
       if (silentFor > HEARTBEAT_STALE_SECONDS) {
         board.fail('server.heartbeat', `server silent for ${silentFor.toFixed(0)} s; last tick ${tick}, ${comms()}`)
       } else {
-        board.pass('server.heartbeat', `tick ${tick}, up ${uptime} s, by ${via}; first after ${firstHeartbeatAfter} s${late}`)
+        board.pass(
+          'server.heartbeat',
+          `tick ${tick}, up ${uptime} s, by ${via}; first after ${firstHeartbeatAfter} s${late}`
+        )
       }
     } else {
       board.note('server.heartbeat', `no heartbeat message and no synced status after ${sinceStart()} s; ${comms()}`)
@@ -125,21 +130,32 @@ export function startClientCore(board: Board, address: () => string): ClientFact
         if (moverXs.length > 40) moverXs.shift()
       }
     }
-    if (status && moverSeen) board.pass('state.entity', `status entity and the moving box arrived after ${syncedAfter ?? sinceStart()} s`)
-    else board.note('state.entity', `status ${status ? 'present' : 'missing'}, moving box ${moverSeen ? 'present' : 'missing'}; ${comms()}`)
+    if (status && moverSeen)
+      board.pass('state.entity', `status entity and the moving box arrived after ${syncedAfter ?? sinceStart()} s`)
+    else
+      board.note(
+        'state.entity',
+        `status ${status ? 'present' : 'missing'}, moving box ${moverSeen ? 'present' : 'missing'}; ${comms()}`
+      )
 
     if (sequenceChanges >= 2) board.pass('state.update', `status sequence went ${firstSequence} -> ${lastSequence}`)
     else board.note('state.update', `${sequenceChanges} change(s) to the status seen so far`)
 
     const range = moverXs.length ? Math.max(...moverXs) - Math.min(...moverXs) : 0
-    if (moverUpdates >= 5 && range >= 1) board.pass('state.motion', `box moved across ${range.toFixed(1)} m in ${moverUpdates} updates`)
+    if (moverUpdates >= 5 && range >= 1)
+      board.pass('state.motion', `box moved across ${range.toFixed(1)} m in ${moverUpdates} updates`)
     else board.note('state.motion', `${moverUpdates} position update(s), range ${range.toFixed(1)} m`)
   })
 
   // ── 3. Client-to-server messages and back ─────────────────────────────────
   const messageIds = ['msg.echo', ...BLOB_SIZES.map((size) => `msg.blob-${size}`), 'msg.burst-up', 'msg.burst-down']
   for (const id of messageIds) {
-    board.pending(id, 'waiting for the room', CONNECT_TIMEOUT_SECONDS + MESSAGE_TIMEOUT_SECONDS, 'the room never became ready, so nothing was sent')
+    board.pending(
+      id,
+      'waiting for the room',
+      CONNECT_TIMEOUT_SECONDS + MESSAGE_TIMEOUT_SECONDS,
+      'the room never became ready, so nothing was sent'
+    )
   }
   void (async () => {
     await until(() => room.isReady(), 3600)
@@ -155,7 +171,9 @@ export function startClientCore(board: Board, address: () => string): ClientFact
   })()
 
   const echoReplies = new Map<number, { serverAt: number; from: string; receivedAt: number }>()
-  room.onMessage('echoReply', (data) => echoReplies.set(data.nonce, { serverAt: data.serverAt, from: data.from, receivedAt: Date.now() }))
+  room.onMessage('echoReply', (data) =>
+    echoReplies.set(data.nonce, { serverAt: data.serverAt, from: data.from, receivedAt: Date.now() })
+  )
   let nonce = 0
 
   async function checkEcho() {
@@ -178,7 +196,8 @@ export function startClientCore(board: Board, address: () => string): ClientFact
       board.note('msg.echo', `${latencies.length} of ${sent} answered`)
       await seconds(0.3)
     }
-    if (latencies.length < wanted) return board.fail('msg.echo', `${latencies.length} of ${sent} echoes answered in ${MESSAGE_TIMEOUT_SECONDS} s`)
+    if (latencies.length < wanted)
+      return board.fail('msg.echo', `${latencies.length} of ${sent} echoes answered in ${MESSAGE_TIMEOUT_SECONDS} s`)
     latencies.sort((a, b) => a - b)
     board.pass(
       'msg.echo',
@@ -231,7 +250,11 @@ export function startClientCore(board: Board, address: () => string): ClientFact
     for (let index = 0; index < BURST_SIZE; index++) void room.send('burstUp', { run, index, total: BURST_SIZE })
     if (!(await until(() => burstReports.has(run), MESSAGE_TIMEOUT_SECONDS - 1))) return
     const report = burstReports.get(run)!
-    board.verdict('msg.burst-up', report.inOrder && report.received === BURST_SIZE, `server counted ${report.received} of ${BURST_SIZE}: ${report.detail}`)
+    board.verdict(
+      'msg.burst-up',
+      report.inOrder && report.received === BURST_SIZE,
+      `server counted ${report.received} of ${BURST_SIZE}: ${report.detail}`
+    )
   }
 
   const burstsDown = new Map<number, number[]>()
@@ -252,7 +275,11 @@ export function startClientCore(board: Board, address: () => string): ClientFact
     board.verdict(
       'msg.burst-down',
       ok,
-      ok ? `all ${BURST_SIZE} in order` : firstBad !== -1 ? `${got.length} arrived; position ${firstBad} holds message ${got[firstBad]}` : `${got.length} of ${BURST_SIZE} arrived`
+      ok
+        ? `all ${BURST_SIZE} in order`
+        : firstBad !== -1
+          ? `${got.length} arrived; position ${firstBad} holds message ${got[firstBad]}`
+          : `${got.length} of ${BURST_SIZE} arrived`
     )
   }
 
@@ -277,7 +304,10 @@ export function startClientCore(board: Board, address: () => string): ClientFact
     if (reverted) {
       await seconds(1.5)
       const refused = readStatus()?.rejectedWrites ?? 0
-      return board.pass('authority.reverted', `put back to "${before}" after ${Date.now() - wroteAt} ms; the server counts ${refused} refused write(s)`)
+      return board.pass(
+        'authority.reverted',
+        `put back to "${before}" after ${Date.now() - wroteAt} ms; the server counts ${refused} refused write(s)`
+      )
     }
     const accepted = status?.guardedValue === mine
     board.fail(
@@ -335,9 +365,15 @@ export function startClientCore(board: Board, address: () => string): ClientFact
       if (board.isPending('players.seen')) board.pending('players.seen', 'waiting to appear on the server roster', 20)
     }
     if (mine) {
-      board.pass('players.seen', `the server has you as entity ${mine.entity}${mine.name ? `, "${mine.name}"` : ''}, ${shortAddress(me)}`)
+      board.pass(
+        'players.seen',
+        `the server has you as entity ${mine.entity}${mine.name ? `, "${mine.name}"` : ''}, ${shortAddress(me)}`
+      )
     } else if (readyAt !== undefined) {
-      board.note('players.seen', `${me ? shortAddress(me) : 'your address (still unknown here)'} is not on the server roster`)
+      board.note(
+        'players.seen',
+        `${me ? shortAddress(me) : 'your address (still unknown here)'} is not on the server roster`
+      )
     }
 
     const serverWalked = mine?.travelled ?? 0
@@ -348,9 +384,15 @@ export function startClientCore(board: Board, address: () => string): ClientFact
       walkArmed = true
       board.pending('players.position', 'you walked far enough; waiting for the server to see it', 10)
     } else if (walkArmed) {
-      board.note('players.position', `you walked ${walked.toFixed(1)} m; the server saw ${serverWalked.toFixed(1)} m and has you at ${where}`)
+      board.note(
+        'players.position',
+        `you walked ${walked.toFixed(1)} m; the server saw ${serverWalked.toFixed(1)} m and has you at ${where}`
+      )
     } else {
-      board.note('players.position', `walk ${WALK_METRES} m: ${walked.toFixed(1)} m so far, the server saw ${serverWalked.toFixed(1)} m`)
+      board.note(
+        'players.position',
+        `walk ${WALK_METRES} m: ${walked.toFixed(1)} m so far, the server saw ${serverWalked.toFixed(1)} m`
+      )
     }
 
     const departuresJson = first(Departures, engine.getEntitiesWith(Departures))?.json
@@ -360,7 +402,10 @@ export function startClientCore(board: Board, address: () => string): ClientFact
         const last = departures[departures.length - 1]
         if (last) {
           const who = last.address === me ? 'you' : shortAddress(last.address)
-          board.pass('players.departure', `${departures.length} on the log; last: ${who} at ${new Date(last.at).toISOString()} after ${last.stayedSeconds} s`)
+          board.pass(
+            'players.departure',
+            `${departures.length} on the log; last: ${who} at ${new Date(last.at).toISOString()} after ${last.stayedSeconds} s`
+          )
         }
       } catch {}
     }
@@ -371,11 +416,20 @@ export function startClientCore(board: Board, address: () => string): ClientFact
   if (typeof clock.getServerTime !== 'function') {
     board.na('service.server-time', 'this @dcl/sdk build has no getServerTime')
   } else {
-    board.pending('service.server-time', 'waiting for the first clock reply', CONNECT_TIMEOUT_SECONDS + 15, 'getServerTime stayed undefined')
+    board.pending(
+      'service.server-time',
+      'waiting for the first clock reply',
+      CONNECT_TIMEOUT_SECONDS + 15,
+      'getServerTime stayed undefined'
+    )
     onTick(() => {
       if (!board.isPending('service.server-time')) return
       const now = clock.getServerTime!()
-      if (now !== undefined) board.pass('service.server-time', `server time ${new Date(now).toISOString()}, ${(now - Date.now()).toFixed(0)} ms from the local clock`)
+      if (now !== undefined)
+        board.pass(
+          'service.server-time',
+          `server time ${new Date(now).toISOString()}, ${(now - Date.now()).toFixed(0)} ms from the local clock`
+        )
     })
   }
 

@@ -7,7 +7,7 @@ import { publishRows } from './publish'
 import { startServerClockCheck, startServiceChecks } from './services'
 import { startStatus } from './status'
 import { installTickMeter, tickWindow, totalTicks, worstGapSinceStart } from './tickmeter'
-import { startCanaries } from './canaries'
+import { startCanaries, startQuietCanaries } from './canaries'
 
 const BOARD_DUMP_SECONDS = [90, 300]
 const ALIVE_LOG_SECONDS = 60
@@ -32,8 +32,9 @@ export function runServer(): Board {
   })
   rejectedWrites = startAuthorityCheck(board, guarded, messages.heard).rejectedWrites
   startServerClockCheck(board, players)
+  const quietWindowOver = startQuietCanaries(board)
   startPhysicsChecks(board, players)
-  startCanaries(board, players, messages.heard)
+  startCanaries(board, players, messages.heard, quietWindowOver)
 
   // The whole board twice, once the unattended rows have settled; and one line a minute, so a
   // server that stalls or restarts is visible in its log without anyone in the scene.
