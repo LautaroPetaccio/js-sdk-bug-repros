@@ -1,0 +1,30 @@
+{
+  "name": "multiplayer-feature-matrix",
+  "version": "1.0.0",
+  "description": "Harness scene that reports, row by row, which authoritative multiplayer features work on the deployment it runs on",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "sdk-commands start",
+    "deploy": "sdk-commands deploy",
+    "build": "sdk-commands build",
+    "server-logs": "sdk-commands scene-insights tail",
+    "make-assets": "node assets/make-assets.mjs",
+    "verify": "sdk-commands build && node verify/build.mjs && node verify/out.cjs"
+  },
+  "devDependencies": {
+    "@dcl/ecs": "7.34.1-45870774320.commit-456d0c1",
+    "@dcl/js-runtime": "7.34.1-45870774320.commit-456d0c1",
+    "@dcl/sdk": "7.34.1-45870774320.commit-456d0c1",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.0.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "prettier": {
+    "semi": false,
+    "singleQuote": true,
+    "printWidth": 120,
+    "trailingComma": "none"
+  }
+}
