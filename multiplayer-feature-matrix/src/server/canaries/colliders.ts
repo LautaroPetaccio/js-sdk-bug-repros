@@ -29,6 +29,7 @@ import {
 } from '../probe'
 import { enqueue } from '../sequence'
 import { describeWindow, tickWindow } from '../tickmeter'
+import { quietTickRate } from './pace'
 
 // [colliders]
 // The same questions asked of a primitive box and of the generated model, whose static cube is a
@@ -263,10 +264,12 @@ async function checkDegenerate(board: Board) {
   // Taken out again: an engine that warns about it does so on every frame it exists.
   MeshCollider.deleteFrom(degenerate)
   const atRate = window.hz >= MIN_TICK_HZ && window.maxGapMs <= MAX_TICK_GAP_MS
+  const quiet = quietTickRate()
   board.verdict(
     id,
     atRate && beyond.kind !== 'no-result',
-    `3 s with it in the scene: ${describeWindow(window)}; a ray through it: ${describeOutcome(beyond)} (a box waits at 8.50 m)`
+    `3 s with it in the scene: ${describeWindow(window)}${quiet === undefined ? '' : ` (${quiet.toFixed(1)} ticks/s when quiet)`}; ` +
+      `a ray through it: ${describeOutcome(beyond)} (a box waits at 8.50 m)`
   )
 }
 

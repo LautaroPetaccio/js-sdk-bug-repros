@@ -16,6 +16,10 @@ const DRIFT_TOLERANCE = 0.05
 const TIMER_EARLY_MS = 20
 const TIMER_LATE_MS = 250
 
+let quietHz: number | undefined
+/** The tick rate of the quiet window, for rows that report a rate under load next to it. */
+export const quietTickRate = () => quietHz
+
 export async function measurePace(board: Board) {
   const startedAt = Date.now()
   board.pending('pace.rate', 'measuring 10 s', 20, 'the 10 s window never ended')
@@ -79,6 +83,7 @@ export async function measurePace(board: Board) {
   const endedAt = Date.now()
   const wallSeconds = (endedAt - startedAt) / 1000
   const window = tickWindow(startedAt, endedAt)
+  quietHz = window.hz
 
   board.verdict(
     'pace.rate',

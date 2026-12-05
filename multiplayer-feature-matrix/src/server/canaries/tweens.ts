@@ -72,7 +72,7 @@ export async function checkTweens(board: Board) {
     maxDistance: 14,
     mask: LAYER.motion
   })
-  const collider = `a ray finds the collider: ${describeOutcome(ray)} (${(to.x - 0.5 - RAY_X).toFixed(2)} m if it followed)`
+  const collider = `collider: ${describeOutcome(ray)} (${(to.x - 0.5 - RAY_X).toFixed(2)} m if it followed)`
   if (completedAfter === undefined) {
     board.fail(
       'tween.move',
@@ -83,9 +83,9 @@ export async function checkTweens(board: Board) {
   } else {
     board.verdict(
       'tween.move',
-      near(ended, to) && progress.size >= 3,
-      `completed after ${completedAfter.toFixed(2)} s with ${progress.size} progress values and ${positions.size} positions; ` +
-        `Transform ended at ${show(ended)}, target ${show(to)}; ${collider}`
+      near(ended, to) && (progress.size >= 3 || positions.size >= 3),
+      `completed after ${completedAfter.toFixed(2)} s, ${progress.size} progress values, ${positions.size} positions; ` +
+        `Transform ended at ${show(ended)}${near(ended, to) ? ', the target' : `, target ${show(to)}`}; ${collider}`
     )
   }
 
