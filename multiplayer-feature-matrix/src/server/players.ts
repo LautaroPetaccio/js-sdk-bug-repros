@@ -130,7 +130,8 @@ export function startPlayerChecks(board: Board, startedAt: number, store: Depart
     }
     const step = Vector3.distance(position, player.position)
     if (step < 0.01) return
-    player.travelled += step
+    // A teleport is not a walk: the client leaves the same steps out of its own count.
+    if (step < 3) player.travelled += step
     player.position = Vector3.clone(position)
     player.moves.push(Date.now())
     if (player.moves.length > 600) player.moves.splice(0, 300)

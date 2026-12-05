@@ -205,7 +205,8 @@ All on the server unless marked `C`.
 | `memory.churn` | memory churn | on request, 100 MiB allocated in ten steps, written, and released, with no tick gap over 1 s | garbage collection or memory limits stalling the tick. `N/A` until the red box is clicked |
 
 The server runs the canaries one at a time, after ten quiet seconds in which the `pace` rows are
-measured; the header's `now:` says which is running. The entity-table rows go last,
+measured; the header's `now:` says which is running. A step that never returns is left behind when
+its budget runs out (60 s for most), so the rows queued behind it still get their turn. The entity-table rows go last,
 because afterwards every new entity reuses a released number at a higher version, which would
 otherwise be a second variable in every other row. The whole queue takes about 70 s.
 
@@ -237,6 +238,10 @@ a marked row does not pass:
 ```
 OK: all 80 marked rows pass.
 ```
+
+`NO_HOST_TASKS=1 node verify/out.cjs` is the negative control: the runner then ticks the scene
+without ever running its own host tasks. `host.wasm-instantiate`, `host.wasm-compile` and
+`media.components` fail, the other 77 marked rows still pass, and it exits 1.
 
 **The local authoritative server**, the one `npm start` spawns, with no explorer attached
 (`npx sdk-commands start --no-client --no-watch --no-browser`), 2026-12-05. This is a real engine

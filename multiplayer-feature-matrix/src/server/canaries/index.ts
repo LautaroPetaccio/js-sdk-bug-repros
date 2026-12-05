@@ -1,5 +1,6 @@
 import { Board } from '../../board'
 import { Players } from '../players'
+import { seconds } from '../../clock'
 import { enqueue } from '../sequence'
 import { checkAnimation } from './animation'
 import { checkReadFile, publishBigPayload } from './bridge'
@@ -22,7 +23,11 @@ export function startQuietCanaries(board: Board): Promise<void> {
   startHostCanary(board)
   publishBigPayload()
   enqueue('creating the bulk entities', createBulkPool)
-  return new Promise((over) => enqueue('tick pacing: 10 quiet seconds', () => measurePace(board).finally(over)))
+  // The promise settles when the window is over, or abandoned: nothing waits on it for ever.
+  return new Promise((over) => {
+    enqueue('tick pacing: 10 quiet seconds', () => measurePace(board).finally(over), 25)
+    void seconds(30).then(over)
+  })
 }
 
 /** Queued after the core physics rows, cheapest first; the entity-table check goes last. */
@@ -37,7 +42,7 @@ export function startCanaries(
 
   startPlayerCanary(board, players)
   startMemoryCanary(board, heard)
-  enqueue('reading the deployed test files', () => checkReadFile(board))
+  enqueue('reading the deployed test files', () => checkReadFile(board), 75)
   startColliderCanary(board)
   step('animated collider', ['anim.model-loaded', 'anim.collider-moves'], () => checkAnimation(board))
   step('move tween', ['tween.move', 'tween.write-after-end'], () => checkTweens(board))
@@ -45,5 +50,5 @@ export function startCanaries(
   step('raycast re-issued on one entity', ['conflict.raycast-reissue'], () => checkRaycastReissue(board))
   step('media components', ['media.components'], () => checkMedia(board))
   startBulkCanary(board, heard, quietWindowOver)
-  enqueue('entity numbers past 40000', () => checkEntityTables(board))
+  enqueue('entity numbers past 40000', () => checkEntityTables(board), 180)
 }

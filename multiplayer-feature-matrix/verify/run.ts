@@ -26,6 +26,9 @@ const DURATION_MS = CLIENT_LEAVES_AT_MS + 15_000
 const LINK_MS = 25
 const CHURN_CLICK_AT_MS = 110_000
 const VERBOSE = !!process.env.VERBOSE
+// A negative control: a host that ticks the scene but never runs its own tasks. The event-loop
+// canaries must fail, and everything queued behind them must still reach a verdict.
+const NO_HOST_TASKS = !!process.env.NO_HOST_TASKS
 const PREFIX = '[mp-matrix]'
 
 // ── The player's script: stand, walk to the pad, wait, walk off ──────────────
@@ -407,7 +410,7 @@ async function main() {
     await p.update()
     // An engine drains the scene's promise jobs and runs its host tasks between ticks. Without
     // this the WebAssembly rows time out, which is the failure they exist to catch.
-    await new Promise((resolve) => setImmediate(resolve))
+    if (!NO_HOST_TASKS) await new Promise((resolve) => setImmediate(resolve))
     p.next += TICK_MS
   }
 
