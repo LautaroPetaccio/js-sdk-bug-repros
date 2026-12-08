@@ -71,7 +71,7 @@ to your right.
 Most rows settle on their own within two minutes. Five things need you:
 
 1. **Walk 3 m.** `players.position` on both sides, and `player.cadence` once you have walked for
-   four seconds.
+   four seconds in all; pauses are left out.
 2. **Stand still for a second after walking 2 m.** `player.parented` and `player.avatar-attach`
    probe the spot where the server has you.
 3. **Step on the blue pad, wait, step off.** `physics.trigger-enter` and `physics.trigger-exit`.
@@ -121,7 +121,7 @@ when a client's messages arrive from a player the server does not list.
 | `state.motion` | C | the box's Transform took five positions over at least 1 m | 45 s |
 | `msg.receive` | S | a message from a client arrived | stays `PENDING` until a client is there |
 | `msg.echo` | C | five typed messages were answered; the detail has min / median / max round trip | 15 s |
-| `msg.blob-16`, `-1024`, `-16384` | C | the server received the bytes exactly and its echo came back exactly | 15 s, re-sent every 4 s |
+| `msg.blob-16`, `-1024`, `-12288` | C | the server received the bytes exactly and its echo came back exactly; every size fits under the engine's 13,269 B cap on one message | 15 s, re-sent every 4 s |
 | `msg.burst-up` | C | the server counted 50 messages sent in one tick, in order | 15 s |
 | `msg.burst-down` | C | 50 messages sent by the server in one tick arrived in order | 15 s |
 | `authority.reject` | S | a client's write to the server's value reached `validateBeforeChange`, was refused, and the value is intact | 8 s after a client says it wrote; at once if the value changes |
@@ -172,9 +172,10 @@ All on the server unless marked `C`.
 | `pace.rate` | tick pacing | ten quiet seconds at 5 ticks/s or more with no gap over 1 s; the detail has the count and the largest gap | a throttled or stalling scene tick |
 | `pace.dt-drift` | tick pacing | the `dt` values of those ticks add up to the wall-clock time, within 5% | `dt` not matching real time: clamped, fixed, or ticks dropped |
 | `pace.engine-info` | tick pacing | `EngineInfo.tickNumber` rose on every tick and `frameNumber` never went back | the engine-to-scene clock: stale or re-sent engine state |
-| `pace.timer-1s`, `pace.timer-5s` | tick pacing | the timer fired between 20 ms early and 250 ms late | timers driven by a clock that does not follow the tick |
+| `pace.timer-1s`, `pace.timer-5s` | tick pacing | the timer fired between 20 ms early and 250 ms late, or later by no more than the largest tick gap while it was armed (up to 1 s) plus 50 ms: timers keep the real clock but run only between ticks. The detail has that gap | timers driven by a clock that does not follow the tick |
 | `bridge.readfile-64k`, `-2m` | binary bridge | `readFile` returned the deployed file byte for byte; every byte value is in it, and the checksum matches | the engine-to-scene bridge for binary results |
-| `bridge.msg-limit-up`, `-down` (C) | binary bridge | messages of 16 KiB and up, to 256 KiB, arrived exact until one was not answered; the detail is the largest that was, and the room still answered afterwards | damaged bytes: the bridge. The room dying after a large packet: the transport |
+| `bridge.msg-limit-up`, `-down` (C) | binary bridge | messages of 4, 8 and 12 KiB and 13,205 B, all under the engine's 13,269 B cap, arrived exact; 13 KiB, over it, is expected to be refused; the detail is the largest that arrived, and the room still answered afterwards | damaged bytes: the bridge. A size under the cap not answered, or the room dying after a refused one: the engine or the transport |
+| `bridge.oversize-up`, `-down` (C) | binary bridge | a 16 KiB message (over the cap, expected to be refused) and a 256 B one sent in the same tick: the 256 B one arrived exact. Each pair is sent once; the detail says whether the 16 KiB one arrived | an oversized message dropping the rest of its tick |
 | `bridge.component-payload` (C) | binary bridge | a synced component holding 6 KiB of bytes and 1216 characters of mixed-width text arrived intact | large component values crossing the bridge or the room |
 | `bulk.write-10`, `-500`, `-2000` | many updates in one tick | the server wrote that many component values in one tick without a tick gap over 1 s | the scene-to-engine side of a full tick |
 | `bulk.sync-10`, `-500`, `-2000` (C) | many updates in one tick | every one of those values reached this client | updates dropped or cut short when a tick carries many |
@@ -199,7 +200,7 @@ All on the server unless marked `C`.
 | `conflict.raycast-reissue` | tweens and write conflicts | three raycasts issued in turn on one entity (hit, miss, hit from closer) each got their own answer | a result component not replaced when its request is |
 | `player.parented` | players and parenting | a box parented to the player's entity is found over the player in two places 2 m apart, and gone from the first | parenting to player entities on the server |
 | `player.avatar-attach` | players and parenting | the same for a box under an `AvatarAttach` anchor | avatar attachment on the server |
-| `player.cadence` | players and parenting | over 4 s of walking, at least 5 position updates/s and no gap over 500 ms | player positions batched, throttled or stalled |
+| `player.cadence` | players and parenting | over 4 s of walking, at least 5 position updates/s and no gap over 500 ms, counted only between updates that covered their time at walking pace (0.5 m/s or more), so pauses do not count | player positions batched, throttled or stalled |
 | `player.profile` | players and parenting | the player's address and name were on the server within 15 s of its first message | profile data not delivered to the server |
 | `media.components` | media components | 5 s after adding `AudioSource`, `AudioStream` and `VideoPlayer` to an entity the tick rate holds and WebAssembly, promises and timers still work | media components costing a headless server something |
 | `memory.churn` | memory churn | on request, 100 MiB allocated in ten steps, written, and released, with no tick gap over 1 s | garbage collection or memory limits stalling the tick. `N/A` until the red box is clicked |
@@ -221,11 +222,12 @@ real they are.
 
 **`npm run verify`** builds the scene and evaluates `bin/index.js` twice in `vm` contexts, as the
 server and as a client, each with its own clock, a scripted engine and a simulated room that only
-hands messages over on tick boundaries. A scripted player joins, walks over the pad, clicks the
+hands messages over on tick boundaries and refuses one over the 13,269 B cap without dropping the
+rest of its tick. A scripted player joins, walks over the pad, clicks the
 red box and leaves. It prints both sides' rows and the board as the client drew it, and exits 1 if
 a marked row does not pass:
 
-- `+` 43 rows that need only the SDK, the two copies of the scene and the room: roles, synced
+- `+` 45 rows that need only the SDK, the two copies of the scene and the room: roles, synced
   state, messages, authority, the player rows, the host and pacing rows, the bulk and high-entity
   rows, the memory churn.
 - `~` 37 rows answered by the stand-in engine (boxes only, no rotation) or the stand-in storage.
@@ -236,12 +238,12 @@ a marked row does not pass:
   `players.departure`, which needs someone left to read it.
 
 ```
-OK: all 80 marked rows pass.
+OK: all 82 marked rows pass.
 ```
 
 `NO_HOST_TASKS=1 node verify/out.cjs` is the negative control: the runner then ticks the scene
 without ever running its own host tasks. `host.wasm-instantiate`, `host.wasm-compile` and
-`media.components` fail, the other 77 marked rows still pass, and it exits 1.
+`media.components` fail, the other 79 marked rows still pass, and it exits 1.
 
 **The local authoritative server**, the one `npm start` spawns, with no explorer attached
 (`npx sdk-commands start --no-client --no-watch --no-browser`), 2026-12-05. This is a real engine
@@ -281,8 +283,11 @@ on a deployed hosting backend. Those are what walking into a deployed copy is fo
   with a Transform so the engine has entities all the way up, and then deletes them.
 - **Synced values over 12 KiB are dropped by the SDK**, which is why the server's rows are one
   small synced entity each and the large-component row stops at 6 KiB. Messages have no such cap in
-  the SDK; whatever limit `bridge.msg-limit-*` reports is the room's.
+  the SDK, but the engine refuses one binary message over 13,269 B (13 KiB less its own framing),
+  counted with the envelope: a blob's envelope is 26 to 29 B, so 13,205 B of payload is the
+  ladder's last rung under the cap.
 - **16 B cannot hold every byte value.** Payloads of 256 B and more start with 0 to 255; the
   byte schema is signed, so the scene masks each value before comparing.
-- **`players.position` and `player.cadence` trust the client for when to start the clock**, never
-  for the verdict: the verdict is always what the server's own components showed.
+- **`players.position` trusts the client for when to start the clock**, never for the verdict:
+  the verdict is always what the server's own components showed. `player.cadence` uses only the
+  server's own position updates.

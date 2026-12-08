@@ -21,7 +21,8 @@ export type Guard =
 
 export type RowDef = { id: string; side: Side; section: Section; title: string; guard?: Guard }
 
-export const BLOB_SIZES = [16, 1024, 16 * 1024] as const
+/** Every size fits under the engine's 13,269 B cap on one binary message, envelope included. */
+export const BLOB_SIZES = [16, 1024, 12 * 1024] as const
 export const BULK_SIZES = [10, 500, 2000] as const
 
 const core = (side: Side, id: string, title: string): RowDef => ({ id, side, section: 'core', title })
@@ -92,6 +93,8 @@ export const ROWS: RowDef[] = [
   canary('server', 'binary bridge', 'bridge.readfile-2m', 'readFile, 2 MiB, byte exact'),
   canary('client', 'binary bridge', 'bridge.msg-limit-up', 'largest binary message to the server'),
   canary('client', 'binary bridge', 'bridge.msg-limit-down', 'largest binary message from the server'),
+  canary('client', 'binary bridge', 'bridge.oversize-up', 'over-cap message refused, rest of tick sent (up)'),
+  canary('client', 'binary bridge', 'bridge.oversize-down', 'over-cap message refused, rest of tick sent (down)'),
   canary('client', 'binary bridge', 'bridge.component-payload', 'large component payload intact'),
 
   ...BULK_SIZES.map((n) => canary('server', 'many updates in one tick', `bulk.write-${n}`, `${n} writes in one tick`)),

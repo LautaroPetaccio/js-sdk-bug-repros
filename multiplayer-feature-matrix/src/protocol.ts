@@ -22,8 +22,19 @@ export const MIN_TICK_HZ = 5
 export const MAX_TICK_GAP_MS = 1000
 /** The SDK drops any single synced component update larger than this (LIVEKIT_MAX_SIZE). */
 export const SYNC_MESSAGE_CAP_BYTES = 12 * 1024
-/** Sizes tried, in order, when looking for the largest binary message the room carries. */
-export const BLOB_LADDER = [24, 32, 48, 64, 96, 128, 192, 256].map((kib) => kib * 1024)
+/**
+ * The engine refuses any single scene binary message larger than this (13 KiB less its own
+ * framing), on purpose. Counted on what the scene hands to sendBinary, envelope included.
+ */
+export const BINARY_MESSAGE_CAP_BYTES = 13 * 1024 - 1 - 42
+/** Room left for the envelope around a blob's bytes (type, event name, timestamp, fields). */
+export const BLOB_HEADROOM_BYTES = 64
+/** The largest blob payload that still fits under the cap. */
+export const BLOB_FIT_BYTES = BINARY_MESSAGE_CAP_BYTES - BLOB_HEADROOM_BYTES
+/** Sizes tried, in order, up to and just past the cap. The last one is expected to be refused. */
+export const BLOB_LADDER = [4 * 1024, 8 * 1024, 12 * 1024, BLOB_FIT_BYTES, 13 * 1024]
+/** A payload well over the cap, sent next to a small one to see the small one still arrive. */
+export const OVERSIZE_BYTES = 16 * 1024
 export const PAYLOAD_BYTES = 6 * 1024
 export const PAYLOAD_TEXT = 'payload éñ 漢字 \u{1F600} | '.repeat(64)
 export const HIGH_ENTITY_NUMBER = 40000
@@ -113,6 +124,13 @@ export const Messages = {
   blobAck: Schemas.Map({ id: Schemas.Int, ok: Schemas.Boolean, detail: Schemas.String }),
   blobRequest: Schemas.Map({ id: Schemas.Int, size: Schemas.Int }),
   blobData: Schemas.Map({ id: Schemas.Int, bytes: Schemas.Array(Schemas.Byte) }),
+  // client -> server: answer with an over-cap blobData and then a small one, in the same tick
+  blobPairRequest: Schemas.Map({
+    bigId: Schemas.Int,
+    bigSize: Schemas.Int,
+    smallId: Schemas.Int,
+    smallSize: Schemas.Int
+  }),
   burstUp: Schemas.Map({ run: Schemas.Int, index: Schemas.Int, total: Schemas.Int }),
   burstUpReport: Schemas.Map({
     run: Schemas.Int,

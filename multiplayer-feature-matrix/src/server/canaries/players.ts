@@ -17,6 +17,9 @@ const MOVED_METRES = 2
 const MIN_UPDATES_PER_SECOND = 5
 const MAX_UPDATE_GAP_MS = 500
 const WALKING_SECONDS_NEEDED = 4
+/** Slower than this between two updates is standing still, or setting off after a pause. */
+const WALKING_METRES_PER_SECOND = 0.5
+const TELEPORT_METRES = 3
 
 export function startPlayerCanary(board: Board, players: Players) {
   // Made at start, so they do not land on entity numbers recycled by the entity-table canary.
@@ -124,24 +127,44 @@ export function startPlayerCanary(board: Board, players: Players) {
   })
 
   // ── Position cadence ──────────────────────────────────────────────────────
-  // Judged over the stretches in which the client says it was walking: between two hellos its
-  // own distance grew by a walking pace. Only the server's updates inside those stretches count.
+  // Judged from the server's own position updates of the followed player, only while it moves.
+  // The time between two updates counts as walking when the second one covered it at walking pace:
+  // the first update after a pause covers one small step over a long time, so the pause is left
+  // out, while a stream that stalls mid-walk shows up as one long step over a long time, a gap.
+  // Steps of 3 m or more are teleports and, like pauses, end a stretch.
   let walkingMs = 0
-  let updates = 0
+  let intervals = 0
+  let stretches = 0
   let largestGapMs = 0
-  players.events.onHello.push((address, hello, previous) => {
-    if (!previous || board.get('player.cadence').status === 'PASS') return
-    const player = players.get(address)
-    const stretchMs = hello.at - previous.at
-    if (!player || stretchMs <= 0 || stretchMs > 5000) return
-    if ((hello.walked - previous.walked) / (stretchMs / 1000) < 1) return
-    const inside = player.moves.filter((at) => at >= previous.at && at <= hello.at)
-    walkingMs += stretchMs
-    updates += inside.length
-    if (inside.length < 2) largestGapMs = Math.max(largestGapMs, stretchMs)
-    for (let i = 1; i < inside.length; i++) largestGapMs = Math.max(largestGapMs, inside[i] - inside[i - 1])
-    const rate = updates / (walkingMs / 1000)
-    const summary = `${shortAddress(address)} walking for ${(walkingMs / 1000).toFixed(0)} s: ${rate.toFixed(1)} position updates/s, largest gap ${largestGapMs} ms`
+  let walking = false
+  let lastAt: number | undefined
+  onTick(() => {
+    if (!followed || board.get('player.cadence').status === 'PASS') return
+    const player = players.get(followed)
+    if (!player) return
+    let changed = false
+    for (const step of player.steps) {
+      if (lastAt !== undefined && step.at <= lastAt) continue
+      const intervalMs = lastAt === undefined ? 0 : step.at - lastAt
+      lastAt = step.at
+      if (intervalMs <= 0) continue
+      const pace = step.metres / (intervalMs / 1000)
+      if (step.metres >= TELEPORT_METRES || pace < WALKING_METRES_PER_SECOND) {
+        walking = false
+        continue
+      }
+      if (!walking) stretches++
+      walking = true
+      walkingMs += intervalMs
+      intervals++
+      largestGapMs = Math.max(largestGapMs, intervalMs)
+      changed = true
+    }
+    if (!changed) return
+    const rate = intervals / (walkingMs / 1000)
+    const summary =
+      `${shortAddress(followed)} walking for ${(walkingMs / 1000).toFixed(1)} s in ${stretches} stretch(es): ` +
+      `${intervals} position updates, ${rate.toFixed(1)}/s, largest gap while walking ${largestGapMs} ms`
     if (walkingMs < WALKING_SECONDS_NEEDED * 1000) return board.note('player.cadence', summary)
     board.verdict(
       'player.cadence',

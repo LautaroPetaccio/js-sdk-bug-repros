@@ -36,6 +36,13 @@ export function startMessageChecks(board: Board, startedAt: number, onAnyMessage
     void room.send('blobData', { id: data.id, bytes: makePattern(data.size) }, reply(from))
   })
 
+  // Back to back in one handler, so both leave in the same tick: the over-cap one first.
+  room.onMessage('blobPairRequest', (data, context) => {
+    const from = heard(context?.from)
+    void room.send('blobData', { id: data.bigId, bytes: makePattern(data.bigSize) }, reply(from))
+    void room.send('blobData', { id: data.smallId, bytes: makePattern(data.smallSize) }, reply(from))
+  })
+
   // A burst is judged when its last message arrives, or two seconds after its first one.
   type Burst = {
     from: string

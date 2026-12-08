@@ -38,6 +38,8 @@ export type TrackedPlayer = {
   travelled: number
   /** Wall-clock times of the last position changes, newest last. */
   moves: number[]
+  /** The same changes with the distance each one covered, newest last. */
+  steps: Array<{ at: number; metres: number }>
   hello?: Hello
 }
 
@@ -110,7 +112,15 @@ export function startPlayerChecks(board: Board, startedAt: number, store: Depart
   }
 
   function join(address: string, entity: Entity) {
-    const player: TrackedPlayer = { address, entity, name: '', joinedAt: Date.now(), travelled: 0, moves: [] }
+    const player: TrackedPlayer = {
+      address,
+      entity,
+      name: '',
+      joinedAt: Date.now(),
+      travelled: 0,
+      moves: [],
+      steps: []
+    }
     present.set(address, player)
     const after = ((Date.now() - startedAt) / 1000).toFixed(0)
     board.pass(
@@ -135,6 +145,8 @@ export function startPlayerChecks(board: Board, startedAt: number, store: Depart
     player.position = Vector3.clone(position)
     player.moves.push(Date.now())
     if (player.moves.length > 600) player.moves.splice(0, 300)
+    player.steps.push({ at: Date.now(), metres: step })
+    if (player.steps.length > 600) player.steps.splice(0, 300)
   }
 
   function judgePosition(player: TrackedPlayer) {

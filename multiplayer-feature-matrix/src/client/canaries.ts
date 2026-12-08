@@ -5,11 +5,14 @@ import { seconds, ticks, until } from '../clock'
 import { checkPattern, formatBytes, makePattern } from '../pattern'
 import {
   BigPayload,
+  BINARY_MESSAGE_CAP_BYTES,
+  BLOB_FIT_BYTES,
   BLOB_LADDER,
   BulkCounter,
   CONNECT_TIMEOUT_SECONDS,
   HIGH_ENTITY_NUMBER,
   HighEntity,
+  OVERSIZE_BYTES,
   PAYLOAD_BYTES,
   PAYLOAD_TEXT,
   room,
@@ -20,6 +23,8 @@ import type { Readout } from './readout'
 // The client half of the engine canaries: the rows only a receiver can judge.
 
 const LADDER_STEP_SECONDS = 6
+/** The small message of an oversize pair. */
+const PAIR_SMALL_BYTES = 256
 const BULK_TIMEOUT_SECONDS = 20
 
 export type ServerRows = (id: string) => { status: Status; detail: string } | undefined
@@ -34,13 +39,17 @@ export function startClientCanaries(board: Board, serverRow: ServerRows, readout
 }
 
 // ── [binary bridge] the largest message, each way ───────────────────────────
-// The SDK neither caps nor splits a message; the room's transport decides. The ladder climbs
-// until a size is not answered, which is the limit to report, not a failure of this row. Wrong
-// bytes at any size are.
+// The SDK neither caps nor splits a message; the engine refuses one over BINARY_MESSAGE_CAP_BYTES
+// on purpose. The ladder climbs up to and just past that cap: every rung under it must arrive
+// exact, the rung over it is expected to be refused. The detail is the largest that arrived.
+// The oversize rows then send one over-cap message and a small one in the same tick: the
+// over-cap one is expected to be refused, and the small one must still arrive.
 function startMessageLimits(board: Board) {
   const waiting = 'waiting for the room and the smaller round trips'
   board.pending('bridge.msg-limit-up', waiting)
   board.pending('bridge.msg-limit-down', waiting)
+  board.pending('bridge.oversize-up', waiting)
+  board.pending('bridge.oversize-down', waiting)
 
   const acks = new Map<number, { ok: boolean; detail: string }>()
   const data = new Map<number, number[]>()
@@ -52,13 +61,14 @@ function startMessageLimits(board: Board) {
   type Step = (size: number) => Promise<{ ok: boolean; detail: string } | undefined>
 
   async function climb(id: string, direction: string, step: Step) {
-    const sizes = [16 * 1024, ...BLOB_LADDER]
+    const sizes = BLOB_LADDER
+    const cap = `cap ${BINARY_MESSAGE_CAP_BYTES} B`
     board.pending(id, 'climbing', (sizes.length + 2) * (LADDER_STEP_SECONDS + 2), 'the ladder never finished')
     let largest = 0
     for (const size of sizes) {
       board.note(
         id,
-        `trying ${formatBytes(size)}; ${largest ? `${formatBytes(largest)} arrived intact` : 'nothing confirmed yet'}`
+        `trying ${size} B; ${largest ? `${largest} B arrived intact` : 'nothing confirmed yet'}`
       )
       const answer = await step(size)
       if (answer === undefined) {
@@ -68,14 +78,44 @@ function startMessageLimits(board: Board) {
         const after = alive?.ok
           ? 'the room still answers afterwards'
           : 'and the room has NOT answered a 16 B message since'
-        const verdict = `largest ${direction} intact: ${largest ? formatBytes(largest) : 'none'}; ${formatBytes(size)} was not answered in ${LADDER_STEP_SECONDS} s; ${after}`
-        return board.verdict(id, largest >= 16 * 1024 && !!alive?.ok, verdict)
+        const underCap = size <= BLOB_FIT_BYTES
+        const why = underCap ? `under the ${cap}` : `over the ${cap}, refused as expected`
+        const verdict = `largest ${direction} intact: ${largest ? `${largest} B` : 'none'}; ${size} B (${why}) was not answered in ${LADDER_STEP_SECONDS} s; ${after}`
+        return board.verdict(id, !underCap && !!alive?.ok, verdict)
       }
-      if (!answer.ok) return board.fail(id, `${formatBytes(size)} arrived damaged: ${answer.detail}`)
+      if (!answer.ok) return board.fail(id, `${size} B arrived damaged: ${answer.detail}`)
       largest = size
       await seconds(0.5)
     }
-    board.pass(id, `${formatBytes(largest)} ${direction} intact, the largest size tried: no limit found`)
+    board.pass(id, `${largest} B ${direction} intact, past the ${cap}: the engine no longer refuses it`)
+  }
+
+  /** One over-cap message and a small one in the same tick; the small one must still arrive. */
+  async function pair(id: string, direction: string, send: (bigId: number, smallId: number) => void) {
+    board.pending(id, 'sending', 3 * (LADDER_STEP_SECONDS + 2), 'the pair never finished')
+    const bigId = nextId++
+    const smallId = nextId++
+    send(bigId, smallId)
+    const smallArrived = await until(() => data.has(smallId) || acks.has(smallId), LADDER_STEP_SECONDS)
+    await seconds(1)
+    const bigArrived = data.has(bigId) || acks.has(bigId)
+    const big = `the ${OVERSIZE_BYTES} B message ${bigArrived ? 'arrived too: the engine no longer refuses it' : `was refused, as expected over the ${BINARY_MESSAGE_CAP_BYTES} B cap`}`
+    if (smallArrived) {
+      const small = data.get(smallId)
+      const check = small ? checkPattern(small, PAIR_SMALL_BYTES) : acks.get(smallId)!
+      if (!check.ok) {
+        return board.fail(id, `the ${PAIR_SMALL_BYTES} B message ${direction} arrived damaged: ${check.detail}`)
+      }
+      return board.pass(id, `the ${PAIR_SMALL_BYTES} B message sent ${direction} in the same tick arrived; ${big}`)
+    }
+    const alive = await (direction === 'to the server' ? up : down)(16)
+    board.fail(
+      id,
+      `the ${PAIR_SMALL_BYTES} B message sent ${direction} in the same tick as a ${OVERSIZE_BYTES} B one never arrived; ${big}; ` +
+        (alive?.ok
+          ? 'a 16 B message alone arrived afterwards: the over-cap message dropped the rest of its tick'
+          : 'and the room has not answered a 16 B message since')
+    )
   }
 
   const up: Step = async (size) => {
@@ -103,6 +143,22 @@ function startMessageLimits(board: Board) {
     await until(() => !board.isPending('bridge.msg-limit-up'), 120)
     await seconds(1)
     board.run('bridge.msg-limit-down', () => climb('bridge.msg-limit-down', 'from the server', down))
+    await until(() => !board.isPending('bridge.msg-limit-down'), 120)
+    await seconds(1)
+    // Each pair is sent once: a retry in a later tick would hide a dropped tick.
+    board.run('bridge.oversize-up', () =>
+      pair('bridge.oversize-up', 'to the server', (bigId, smallId) => {
+        void room.send('blob', { id: bigId, echo: false, bytes: makePattern(OVERSIZE_BYTES) })
+        void room.send('blob', { id: smallId, echo: false, bytes: makePattern(PAIR_SMALL_BYTES) })
+      })
+    )
+    await until(() => !board.isPending('bridge.oversize-up'), 60)
+    await seconds(1)
+    board.run('bridge.oversize-down', () =>
+      pair('bridge.oversize-down', 'from the server', (bigId, smallId) => {
+        void room.send('blobPairRequest', { bigId, bigSize: OVERSIZE_BYTES, smallId, smallSize: PAIR_SMALL_BYTES })
+      })
+    )
   })()
 }
 

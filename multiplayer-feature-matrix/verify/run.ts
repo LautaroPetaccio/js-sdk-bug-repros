@@ -1,7 +1,8 @@
 // Headless run of the built scene: bin/index.js is evaluated twice, once as the authoritative
 // server and once as a client, each in its own vm context with its own clock, a scripted engine
 // (verify/host.ts) and a simulated room between them that only hands messages over on tick
-// boundaries, the way sendBinary does. A scripted player joins, walks over the pad and leaves.
+// boundaries, the way sendBinary does, and refuses a message over the engine's cap without
+// dropping the rest of its tick. A scripted player joins, walks over the pad and leaves.
 //
 // It proves the wiring: roles, synced state, messages, authority, the player rows, timeouts. The
 // rows that need a real engine or a real platform are answered by the stand-in or not at all;
@@ -24,6 +25,8 @@ const CLIENT_JOINS_AT_MS = 3_000
 const CLIENT_LEAVES_AT_MS = Number(process.env.CLIENT_SECONDS ?? 150) * 1000
 const DURATION_MS = CLIENT_LEAVES_AT_MS + 15_000
 const LINK_MS = 25
+/** The engine refuses one scene binary message over this, and only that message. */
+const MESSAGE_CAP_BYTES = 13 * 1024 - 1 - 42
 const CHURN_CLICK_AT_MS = 110_000
 const VERBOSE = !!process.env.VERBOSE
 // A negative control: a host that ticks the scene but never runs its own tasks. The event-loop
@@ -73,9 +76,14 @@ class Sim {
   participants: Participant[] = []
   messages = 0
   largestMessage = 0
+  refused = 0
 
   route(from: Participant, bytes: Uint8Array, address: string[]) {
     this.messages++
+    if (bytes.length > MESSAGE_CAP_BYTES) {
+      this.refused++
+      return
+    }
     this.largestMessage = Math.max(this.largestMessage, bytes.length)
     // In an authoritative scene the explorer sends every client message to the server, whatever the address.
     const recipients = from.isServer
@@ -289,7 +297,7 @@ const WIRING: Record<string, string[]> = {
     'core/msg.echo',
     'core/msg.blob-16',
     'core/msg.blob-1024',
-    'core/msg.blob-16384',
+    'core/msg.blob-12288',
     'core/msg.burst-up',
     'core/msg.burst-down',
     'core/authority.reverted',
@@ -297,6 +305,8 @@ const WIRING: Record<string, string[]> = {
     'core/players.position',
     'canary/bridge.msg-limit-up',
     'canary/bridge.msg-limit-down',
+    'canary/bridge.oversize-up',
+    'canary/bridge.oversize-down',
     'canary/bridge.component-payload',
     'canary/bulk.sync-10',
     'canary/bulk.sync-500',
@@ -453,7 +463,7 @@ async function main() {
   for (const t of texts) console.log(`  ${t.text.replace(/\n/g, '\n  ')}`)
 
   console.log(
-    `\n${sim.messages} room messages, largest ${sim.largestMessage} bytes; ${(DURATION_MS / 1000).toFixed(0)} simulated seconds.`
+    `\n${sim.messages} room messages, largest delivered ${sim.largestMessage} bytes, ${sim.refused} refused over the ${MESSAGE_CAP_BYTES} B cap; ${(DURATION_MS / 1000).toFixed(0)} simulated seconds.`
   )
   console.log(
     '  + needs only the SDK, the two copies of the scene and the room   ~ answered by the stand-in engine or storage'

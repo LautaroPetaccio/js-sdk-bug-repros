@@ -12,9 +12,14 @@ import { tickWindow } from '../tickmeter'
 const WINDOW_MS = 10_000
 /** Sum of dt may differ from the wall clock by this share of the window. */
 const DRIFT_TOLERANCE = 0.05
-/** A timer may fire this early or this late. Timers run on tick boundaries, so late is the usual side. */
+/**
+ * A timer may fire this early or this late. Timers keep the real clock, but the host runs them only
+ * between ticks: one due during a slow tick fires when that tick ends, so late is the usual side.
+ */
 const TIMER_EARLY_MS = 20
 const TIMER_LATE_MS = 250
+/** On top of the largest tick gap while a timer was armed, which may excuse more than TIMER_LATE_MS. */
+const TIMER_TICK_MARGIN_MS = 50
 
 let quietHz: number | undefined
 /** The tick rate of the quiet window, for rows that report a rate under load next to it. */
@@ -38,12 +43,17 @@ export async function measurePace(board: Board) {
     board.run(id, () => {
       const armedAt = Date.now()
       setTimeout(() => {
-        const error = Date.now() - armedAt - ms
+        const firedAt = Date.now()
+        const error = firedAt - armedAt - ms
         const sign = error >= 0 ? '+' : ''
+        // A tick gap the tick rows accept is not the timer's fault; a longer one fails those rows.
+        const gapMs = Math.round(tickWindow(armedAt, firedAt).maxGapMs)
+        const lateMs = Math.max(TIMER_LATE_MS, Math.min(gapMs, MAX_TICK_GAP_MS) + TIMER_TICK_MARGIN_MS)
         board.verdict(
           id,
-          error >= -TIMER_EARLY_MS && error <= TIMER_LATE_MS,
-          `fired ${sign}${error} ms from its ${ms / 1000} s (allowed -${TIMER_EARLY_MS} to +${TIMER_LATE_MS} ms)`
+          error >= -TIMER_EARLY_MS && error <= lateMs,
+          `fired ${sign}${error} ms from its ${ms / 1000} s; largest tick gap while armed ${gapMs} ms ` +
+            `(allowed -${TIMER_EARLY_MS} to +${lateMs} ms)`
         )
       }, ms)
     })
