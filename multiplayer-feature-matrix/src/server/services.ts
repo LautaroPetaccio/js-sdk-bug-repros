@@ -21,6 +21,15 @@ const ENV_PROBE = 'MP_MATRIX_PROBE'
 
 type ServerModule = typeof import('@dcl/sdk/server')
 
+/** JSON with object keys sorted: storage keeps values as jsonb, which does not keep key order. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, x: unknown) =>
+    x && typeof x === 'object' && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : x
+  )
+}
+
 export type Services = { store: DepartureStore; sceneId: () => string; realm: () => string }
 
 export function startServiceChecks(board: Board, startedAt: number): Services {
@@ -61,7 +70,7 @@ export function startServiceChecks(board: Board, startedAt: number): Services {
     })
     const problems = [
       steps.stored !== true && `set resolved ${JSON.stringify(steps.stored)}`,
-      JSON.stringify(steps.read) !== JSON.stringify(value) && `get returned ${JSON.stringify(steps.read)}`,
+      canonical(steps.read) !== canonical(value) && `get returned ${JSON.stringify(steps.read)}`,
       steps.deleted !== true && `delete resolved ${JSON.stringify(steps.deleted)}`,
       steps.after !== null && `get after delete returned ${JSON.stringify(steps.after)}`
     ].filter(Boolean)
