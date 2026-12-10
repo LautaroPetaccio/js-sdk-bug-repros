@@ -1,0 +1,38 @@
+{
+  "ecs7": true,
+  "runtimeVersion": "7",
+  "display": {
+    "title": "server AvatarAttach (auth server)",
+    "description": "Does an entity the authoritative server attaches to a player follow that player?"
+  },
+  "owner": "",
+  "contact": {
+    "name": "",
+    "email": ""
+  },
+  "main": "bin/index.js",
+  "tags": [],
+  "scene": {
+    "parcels": [
+      "0,0"
+    ],
+    "base": "0,0"
+  },
+  "spawnPoints": [
+    {
+      "name": "spawn1",
+      "default": true,
+      "position": {
+        "x": 8,
+        "y": 0,
+        "z": 4
+      },
+      "cameraTarget": {
+        "x": 8,
+        "y": 2,
+        "z": 12
+      }
+    }
+  ],
+  "authoritativeMultiplayer": true
+}

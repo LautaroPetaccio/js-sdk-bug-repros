@@ -1,0 +1,28 @@
+{
+  "name": "server-trigger-area-players-authserver",
+  "version": "1.0.0",
+  "description": "Checks that a trigger area handled on the authoritative server sees players walk in and out",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "sdk-commands start",
+    "deploy": "sdk-commands deploy",
+    "build": "sdk-commands build",
+    "server-logs": "sdk-commands scene-insights tail"
+  },
+  "devDependencies": {
+    "@dcl/ecs": "7.34.1-45870774320.commit-456d0c1",
+    "@dcl/js-runtime": "7.34.1-45870774320.commit-456d0c1",
+    "@dcl/sdk": "7.34.1-45870774320.commit-456d0c1",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.0.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "prettier": {
+    "semi": false,
+    "singleQuote": true,
+    "printWidth": 120,
+    "trailingComma": "none"
+  }
+}

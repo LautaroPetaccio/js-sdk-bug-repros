@@ -1,0 +1,30 @@
+{
+  "name": "custom-event-size-cap-authserver",
+  "version": "1.0.0",
+  "description": "Sends custom events from 4 KiB to 128 KiB both ways between the authoritative server and a client and checks which arrive intact",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "sdk-commands start",
+    "deploy": "sdk-commands deploy",
+    "build": "sdk-commands build",
+    "server-logs": "sdk-commands scene-insights tail",
+    "use:pr": "npm install --save-dev --save-exact @dcl/ecs@npm:@dcl-regenesislabs/ecs@7.35.3-48573199954.commit-1f35c24 @dcl/js-runtime@npm:@dcl-regenesislabs/js-runtime@7.35.3-48573199954.commit-1f35c24 @dcl/react-ecs@npm:@dcl-regenesislabs/react-ecs@7.35.3-48573199954.commit-1f35c24 @dcl/sdk-commands@npm:@dcl-regenesislabs/sdk-commands@7.35.3-48573199954.commit-1f35c24 @dcl/sdk@npm:@dcl-regenesislabs/sdk@7.35.3-48573199954.commit-1f35c24",
+    "use:base": "npm uninstall @dcl/react-ecs @dcl/sdk-commands && npm install --save-dev --save-exact @dcl/ecs@7.34.1-45870774320.commit-456d0c1 @dcl/js-runtime@7.34.1-45870774320.commit-456d0c1 @dcl/sdk@7.34.1-45870774320.commit-456d0c1"
+  },
+  "devDependencies": {
+    "@dcl/ecs": "7.34.1-45870774320.commit-456d0c1",
+    "@dcl/js-runtime": "7.34.1-45870774320.commit-456d0c1",
+    "@dcl/sdk": "7.34.1-45870774320.commit-456d0c1",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.0.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "prettier": {
+    "semi": false,
+    "singleQuote": true,
+    "printWidth": 120,
+    "trailingComma": "none"
+  }
+}
