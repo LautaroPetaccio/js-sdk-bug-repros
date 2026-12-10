@@ -1,0 +1,22 @@
+{
+  "ecs7": true,
+  "runtimeVersion": "7",
+  "authoritativeMultiplayer": true,
+  "display": {
+    "title": "worlds scene host hardening",
+    "description": "Limits the dcl-one worlds scene host enforces on hosted scenes and their clients (dcl-one#4025)"
+  },
+  "owner": "",
+  "contact": { "name": "", "email": "" },
+  "main": "bin/index.js",
+  "tags": [],
+  "scene": { "parcels": ["0,0"], "base": "0,0" },
+  "spawnPoints": [
+    {
+      "name": "spawn1",
+      "default": true,
+      "position": { "x": 8, "y": 0, "z": 4 },
+      "cameraTarget": { "x": 8, "y": 2, "z": 10 }
+    }
+  ]
+}
