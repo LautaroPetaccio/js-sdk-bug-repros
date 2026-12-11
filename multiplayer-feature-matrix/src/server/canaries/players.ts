@@ -128,17 +128,23 @@ export function startPlayerCanary(board: Board, players: Players) {
 
   // ── Position cadence ──────────────────────────────────────────────────────
   // Judged from the server's own position updates of the followed player, only while it moves.
-  // The time between two updates counts as walking when the second one covered it at walking pace:
-  // the first update after a pause covers one small step over a long time, so the pause is left
-  // out, while a stream that stalls mid-walk shows up as one long step over a long time, a gap.
-  // Steps of 3 m or more are teleports and, like pauses, end a stretch.
+  // The time between two updates counts as walking when the second one covered it at the player's
+  // own pace: at least walking pace, and at least half the median pace of the walking counted so
+  // far. A stream that stalls mid-walk catches up in one long step at that pace, a gap; the first
+  // update after a pause (or after a lost stop packet) covers its time far slower, so it is left
+  // out. Steps of 3 m or more are teleports and, like pauses, end a stretch.
   let walkingMs = 0
   let intervals = 0
   let stretches = 0
-  let largestGapMs = 0
+  let largestGap = { ms: 0, metres: 0, longestTickMs: 0 }
   let walking = false
   let lastAt: number | undefined
+  const paces: number[] = []
+  // The server's recent tick times, to tell a stalled server from a stalled stream.
+  const ticks: number[] = []
   onTick(() => {
+    ticks.push(Date.now())
+    if (ticks.length > 600) ticks.splice(0, 300)
     if (!followed || board.get('player.cadence').status === 'PASS') return
     const player = players.get(followed)
     if (!player) return
@@ -149,7 +155,8 @@ export function startPlayerCanary(board: Board, players: Players) {
       lastAt = step.at
       if (intervalMs <= 0) continue
       const pace = step.metres / (intervalMs / 1000)
-      if (step.metres >= TELEPORT_METRES || pace < WALKING_METRES_PER_SECOND) {
+      const ownPace = paces.length ? median(paces) / 2 : 0
+      if (step.metres >= TELEPORT_METRES || pace < Math.max(WALKING_METRES_PER_SECOND, ownPace)) {
         walking = false
         continue
       }
@@ -157,21 +164,41 @@ export function startPlayerCanary(board: Board, players: Players) {
       walking = true
       walkingMs += intervalMs
       intervals++
-      largestGapMs = Math.max(largestGapMs, intervalMs)
+      paces.push(pace)
+      if (paces.length > 200) paces.splice(0, 100)
+      if (intervalMs > largestGap.ms) {
+        largestGap = { ms: intervalMs, metres: step.metres, longestTickMs: longestTick(step.at - intervalMs, step.at) }
+      }
       changed = true
     }
     if (!changed) return
     const rate = intervals / (walkingMs / 1000)
     const summary =
       `${shortAddress(followed)} walking for ${(walkingMs / 1000).toFixed(1)} s in ${stretches} stretch(es): ` +
-      `${intervals} position updates, ${rate.toFixed(1)}/s, largest gap while walking ${largestGapMs} ms`
+      `${intervals} position updates, ${rate.toFixed(1)}/s, largest gap while walking ${largestGap.ms} ms ` +
+      `over ${largestGap.metres.toFixed(2)} m (longest server tick in it ${largestGap.longestTickMs} ms)`
     if (walkingMs < WALKING_SECONDS_NEEDED * 1000) return board.note('player.cadence', summary)
     board.verdict(
       'player.cadence',
-      rate >= MIN_UPDATES_PER_SECOND && largestGapMs <= MAX_UPDATE_GAP_MS,
+      rate >= MIN_UPDATES_PER_SECOND && largestGap.ms <= MAX_UPDATE_GAP_MS,
       `${summary} (limits ${MIN_UPDATES_PER_SECOND}/s, ${MAX_UPDATE_GAP_MS} ms)`
     )
   })
+
+  function median(values: number[]): number {
+    const sorted = [...values].sort((a, b) => a - b)
+    return sorted[Math.floor(sorted.length / 2)]
+  }
+
+  // The longest gap between two server ticks from `from` to `to`.
+  function longestTick(from: number, to: number): number {
+    let longest = 0
+    for (let i = 1; i < ticks.length; i++) {
+      if (ticks[i] <= from || ticks[i - 1] >= to) continue
+      longest = Math.max(longest, ticks[i] - ticks[i - 1])
+    }
+    return longest
+  }
 
   // ── Profile ───────────────────────────────────────────────────────────────
   const firstHeard = new Map<string, number>()
