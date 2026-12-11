@@ -1,0 +1,25 @@
+{
+  "name": "unset-visible-propagate",
+  "version": "1.0.0",
+  "description": "A VisibilityComponent that leaves visible unset hides its entity and children in the Bevy explorer",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "sdk-commands start",
+    "deploy": "sdk-commands deploy",
+    "build": "sdk-commands build"
+  },
+  "devDependencies": {
+    "@dcl/js-runtime": "7.35.2",
+    "@dcl/sdk": "7.35.2",
+    "typescript": "^5.0.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "prettier": {
+    "semi": false,
+    "singleQuote": true,
+    "printWidth": 120,
+    "trailingComma": "none"
+  }
+}

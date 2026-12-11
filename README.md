@@ -91,6 +91,14 @@ Scenes for fixes in [decentraland/dcl-one](https://github.com/decentraland/dcl-o
 | [`server-avatar-attach-authserver`](server-avatar-attach-authserver) | [dcl-one#3983](https://github.com/decentraland/dcl-one/pull/3983) | The server engine ignores `AvatarAttach`, so an entity the authoritative server attaches to a player stays where the scene put it; server raycasts find its collider there instead of over the player. |
 | [`custom-event-size-cap-authserver`](custom-event-size-cap-authserver) | [dcl-one#3970](https://github.com/decentraland/dcl-one/pull/3970) | A custom event over the engine's 13,269-byte cap on one scene message is sent whole and refused, so events of about 13 KiB or more never arrive, in either direction. `npm run use:pr` switches to the PR's SDK. |
 
+## Explorer fixes
+
+Scenes for fixes in [decentraland/dcl-one](https://github.com/decentraland/dcl-one) to the Bevy Explorer's rendering of an ordinary scene. Each shows the bug from the spawn point, with a reference entity the bug does not touch so a frame shows the scene loaded; the README holds a frame from the Explorer before and after the fix.
+
+| Scene | PR | Bug |
+| --- | --- | --- |
+| [`unset-visible-propagate`](unset-visible-propagate) | [dcl-one#3981](https://github.com/decentraland/dcl-one/pull/3981) | A `VisibilityComponent` that sets only `propagateToChildren` leaves `visible` unset, which the protocol defines as visible, but the Explorer read it as hidden, so the entity and every child it propagates to disappeared. |
+
 ## Layout
 
 Each folder is an ordinary scene created from the SDK7 template:
